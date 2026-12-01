@@ -43,6 +43,7 @@ manifest_foundation
 # Misc
 *.log
 *.sqlite
+/data/market/
 .coverage
 .pytest_cache/
 .tox/
