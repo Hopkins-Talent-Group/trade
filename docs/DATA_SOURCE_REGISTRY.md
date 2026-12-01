@@ -35,6 +35,28 @@ For each retrieval record: source name, exact URL/API endpoint, publisher, datas
 
 Vendor feeds (exchange data, broker feeds, commercial APIs, financial portals) must be separately documented with entitlement, latency, adjustment policy, coverage, usage rights and known limitations. Do not scrape or redistribute data contrary to provider terms. Prefer exchange and issuer primary disclosures for material facts.
 
+## USD market collection
+
+| Series | Value and observation time | Public source |
+| --- | --- | --- |
+| XAU/USD | Spot USD per troy ounce. The timestamp is the provider’s last price update. | [Gold API](https://gold-api.com/faqs) |
+| EUR/USD | USD per euro. The ECB reference rate has a business date and may stay the same across weekends. | [Frankfurter ECB data](https://api.frankfurter.dev/v2/providers/ecb/rate/EUR/USD) |
+| BTC/USD and ETH/USD | USD per coin. The timestamp identifies the most recent exchange trade. The same exchange supplies closed historical OHLCV candles. | [Binance.US market data](https://github.com/binance-us/binance-us-api-docs/blob/master/rest-api.md#market-data-endpoints) |
+
+Run these commands from the repository root with Python 3.11 or later. All three providers offer these endpoints without an API key.
+
+```sh
+python3 -m backend.app.market_data collect
+python3 -m backend.app.market_data history XAUUSD --limit 10
+python3 -m backend.app.market_data bars BTCUSD 1h 2026-11-30 2026-12-01
+```
+
+The default collection runs once. Use `collect --every 60 XAUUSD BTCUSD ETHUSD` to sample intraday prices every minute while the process is running. A configured Celery worker can also run `data.collect_market_observations` independently of the browser. Allow at least 30 seconds between gold price requests. A one-time CLI collection returns a nonzero exit status for a partial or failed retrieval.
+
+The collector stores raw quote responses, retrieval outcomes, timestamps, and distinct observations in `data/market/observations.sqlite`. Each successful candle backfill reports the number retrieved and the number newly inserted. Candle queries use a half-open UTC time range and skip unfinished candles. Gold history starts with the first locally collected spot quote.
+
+The frontend reads the atomic `latest.json` snapshot from the same directory at `GET /api/market/collection`. It checks for newly saved data once a minute while the panel is open. A failed retrieval leaves the last saved value visible with its original date and a failure label. For separate worker and frontend processes, point `MARKET_DATA_DIR` at the same persistent directory using an absolute path.
+
 ## Source quality hierarchy
 
 1. Official regulator, central bank, exchange, statistics agency, treasury or issuer filing.
