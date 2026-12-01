@@ -49,4 +49,3 @@ app.include_router(api_router, prefix="/api/v1")
 async def healthz():
     """Liveness probe."""
     return {"status": "ok"}
-

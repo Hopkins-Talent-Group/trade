@@ -1,250 +1,63 @@
-# Vercel Deployment Report — Trade Frontend
+# Deploy the Trade frontend on Vercel and the API on a VPS
 
-**Date:** 2 December 2026  
-**Repository:** `trade`  
-**Frontend target:** Vercel (Next.js 14 App Router)  
-**Backend target:** Self-hosted VPS  
-**Status:** Frontend ready — backend VPS setup pending
+The Next.js frontend runs on Vercel. The VPS runs FastAPI and a five-minute market collector. The preview checks below establish whether both deployments work together. Hosted verification is pending.
 
----
+## Request paths
 
-## 1. Summary
+| Frontend request | Handler and source |
+| --- | --- |
+| `GET /api/market/prices` | Next.js fetches the latest BTC/USD and ETH/USD trades from Binance.US. |
+| `GET /api/market/collection` | Next.js rewrites the request to FastAPI at `/api/v1/market/collection`. FastAPI reads the collector's atomically published `latest.json` on the VPS. |
+| `/api/v1/*` | Next.js forwards the path to FastAPI. Browser clients use the same origin as the frontend. |
 
-The Next.js frontend has been prepared for Vercel deployment. All five blockers identified in the initial review have been fixed:
+FastAPI serves public health and collected market data. Authenticated researchers can read transactions, positions, and orders, submit transaction plans, and call the research, signal, summarize, and chat endpoints. The running API publishes its route list at `/api/v1/openapi.json`. Transaction plan submissions are for human review. The AI endpoints currently return research placeholders or local strategy output.
 
-| Blocker | Fix |
-|---------|-----|
-| `openai==1.48.0` conflicts with `langchain-openai==0.2.4` (requires `>=1.52.0`) | Bumped to `openai>=1.52.0,<2` in `backend/requirements.txt` |
-| FastAPI 0.115 rejects empty-path route; duplicate `/api/v1/health` | Changed `@router.get("")` to `@router.get("/health")` in `endpoints/health.py`; removed duplicate from `main.py` |
-| Insecure defaults (`SECRET_KEY`, `DEBUG`, `CORS_ORIGINS`) | Documented in `backend/.env.example` — set real values on the VPS |
-| Next.js 14.2.5 affected by DoS advisory | Upgraded `next` and `eslint-config-next` to `14.2.35` |
-| API rewrite mismatch (`/api` vs `/api/v1`, double `/api` prefix) | Rewrite now uses `/api/v1/:path*` → `${BACKEND_ORIGIN}/api/v1/:path*` |
+## Prepare the VPS
 
-**Build verified:** `npm run build` completes successfully with `BACKEND_ORIGIN` set.
+Use Python 3.11, PostgreSQL, and an HTTPS reverse proxy such as Caddy or nginx. Create a PostgreSQL database for the application and give its login permission to create tables in the application's schema. Configure the proxy to preserve the public API hostname and forward to `127.0.0.1:8000`.
 
----
+1. Create the `trade` service account and deploy this revision to `/opt/trade`. Run the following commands as that account from the repository root. Create the environment file on first installation only. Subsequent deployments reuse it.
 
-## 2. Files Changed
+   ```bash
+   cd /opt/trade
+   python3.11 -m venv backend/.venv
+   backend/.venv/bin/python -m pip install -r backend/requirements.txt
+   backend/.venv/bin/python -m pip check
+   test -e backend/.env || install -m 0600 backend/.env.example backend/.env
+   chmod 0600 backend/.env
+   ```
 
-| File | Action | Purpose |
-|------|--------|---------|
-| `vercel.json` (repo root) | Deleted | Per report guidance — Vercel project root is `frontend/`, so a root-level `vercel.json` is not used and its catch-all rule would capture frontend market handlers |
-| `frontend/next.config.js` | Edited | Rewrite source changed to `/api/v1/:path*`; destination uses `BACKEND_ORIGIN` env var; build fails if `BACKEND_ORIGIN` is missing |
-| `frontend/package.json` | Edited | `next` and `eslint-config-next` bumped to `14.2.35` |
-| `backend/requirements.txt` | Edited | `openai` pinned to `>=1.52.0,<2` |
-| `backend/app/api/v1/endpoints/health.py` | Edited | Route path changed from `""` to `"/health"` |
-| `backend/app/main.py` | Edited | Removed duplicate `@app.get("/api/v1/health")` handler |
-| `backend/.env.example` | Created | VPS backend environment variable template |
-| `backend/trade-api.service` | Created | systemd unit for the FastAPI backend on the VPS |
-| `backend/trade-collector.service` | Created | systemd unit for the market data collector on the VPS |
+2. Edit `backend/.env` before starting the API. Set `ENVIRONMENT=production`, `DEBUG=false`, and a private `SECRET_KEY` generated with `openssl rand -hex 32`. Set `DATABASE_URL` to the PostgreSQL database, and `ALLOWED_HOSTS` to a JSON array containing the API hostname. For the same-origin frontend proxy, `CORS_ORIGINS=[]` suffices. Add exact HTTPS origins only for direct cross-origin browser clients.
 
----
+3. Set `MARKET_DATA_DIR` to a persistent directory writable by `trade`. The default in the template is `/opt/trade/data/market`. All API workers read the same snapshot. PostgreSQL stores submitted plans, research records, and individual chat turns. Back up the database and collector directory. Run these checks as `trade` before starting the workers.
 
-## 3. Architecture Overview
+   ```bash
+   cd /opt/trade/backend
+   .venv/bin/python -m app.db.research
+   .venv/bin/python -c "from app.main import app; print(app.version)"
+   ```
 
-```
-Vercel Edge Network
-      |
-      v
-+---------------------------+
-|  Next.js 14 (frontend)    |  Vercel project root: frontend/
-|  App Router, Tailwind     |  Build: npm run build
-|  Rewrite: /api/v1/* →     |  Env: BACKEND_ORIGIN
-|  ${BACKEND_ORIGIN}/api/v1/*|
-+---------------------------+
-      | (proxy /api/v1/*)
-      v  HTTPS
-+---------------------------+
-|  FastAPI Backend (VPS)    |  Host: your-vps-domain.com:8000
-|  Python 3.11 + uvicorn    |  Base path: /api/v1
-|  CORS: Vercel origin only |  Health: GET /api/v1/health
-+---------------------------+
-```
+4. Install the units as an administrator. Both use the project virtual environment. The collector runs independently of the API.
 
-### Frontend route handlers (served by Vercel)
+   ```bash
+   cd /opt/trade
+   sudo install -m 0644 backend/trade-api.service backend/trade-collector.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable trade-api trade-collector
+   sudo systemctl restart trade-api trade-collector
+   sudo systemctl status trade-api trade-collector
+   ```
 
-| Route | Method | Purpose |
-|-------|--------|---------|
-| `/api/market/collection` | GET | Market collection snapshot (XAU/USD, etc.) |
-| `/api/market/prices` | GET | Spot prices (BTC/USD, ETH/USD from Binance.US) |
+## Configure Vercel
 
-### Backend API (served by VPS)
+Import the repository with **Root Directory** set to `frontend` and **Framework Preset** set to **Next.js**. Use the framework's default build settings and a supported Node.js runtime (22.13+ or 24 LTS). Set the server-side `BACKEND_ORIGIN` **before the first build** in both Preview and Production to the appropriate API HTTPS origin, for example `https://api.example.com`. Redeploy after changing it. [Vercel monorepo setup](https://vercel.com/docs/monorepos)
 
-| Route | Method | Purpose |
-|-------|--------|---------|
-| `/api/v1/health` | GET | Readiness probe |
-| `/api/v1/instruments` | GET | List verified instruments |
-| `/api/v1/market/bars` | GET | OHLCV bars |
-| `/api/v1/portfolio/snapshots` | GET | Portfolio snapshots |
-| `/api/v1/research/findings` | GET | Research findings |
-| `/api/v1/transactions` | GET | Transaction ledger |
-| `/api/v1/positions` | GET | Position state |
-| `/api/v1/orders` | GET | Order status (read-only) |
-| `/api/v1/transaction-plans` | POST | Submit plan for human review |
-| `/api/v1/ai/*` | POST | AI research/signal/summarize/chat/backtest |
+For local development, run `npm ci` and `npm run dev` from `frontend/`. With `BACKEND_ORIGIN` unset, versioned calls reach `http://127.0.0.1:8000`, and the collection handler can read a local collector snapshot. Set `BACKEND_ORIGIN` to exercise the hosted proxy path locally. To reproduce a production build, run `npm run lint` and `BACKEND_ORIGIN=https://api.example.com npm run build`.
 
----
+## Verify a preview before promotion
 
-## 4. Vercel Project Setup Steps
-
-### Step 1 — Import repository
-
-1. Log in to [vercel.com](https://vercel.com).
-2. **Add New → Project** → Import Git repository → select `trade`.
-3. **Framework Preset:** Next.js (auto-detected).
-4. **Root Directory:** `frontend`
-5. **Build Command:** `npm install && npm run build`
-6. **Output Directory:** `.next`
-7. Click **Deploy**.
-
-### Step 2 — Add environment variables
-
-In **Vercel Dashboard → Project Settings → Environment Variables**, add:
-
-| Variable | Value | Environment |
-|----------|-------|-------------|
-| `BACKEND_ORIGIN` | `https://your-vps-domain.com` | Production, Preview, Development |
-
-> Set `BACKEND_ORIGIN` to your VPS backend's HTTPS origin with **no path and no trailing slash** (e.g., `https://api.yourdomain.com`, not `https://api.yourdomain.com/`). The frontend `next.config.js` will fail the build if this is missing.
-
-### Step 3 — Configure backend CORS on the VPS
-
-Add your Vercel deployment URL to `CORS_ORIGINS` in the VPS backend's `.env`:
-
-```
-CORS_ORIGINS=["https://your-frontend.vercel.app"]
-```
-
-Starlette treats wildcard patterns like `https://*.vercel.app` as literal strings — list the exact origin.
-
----
-
-## 5. VPS Backend Deployment
-
-### Prerequisites on the VPS
-
-- Python 3.11+
-- PostgreSQL (for `DATABASE_URL`)
-- Redis (for Celery, if used)
-- A reverse proxy (nginx or Caddy) for TLS termination on port 443 → 8000
-
-### Step 1 — Deploy code
-
-```bash
-# On the VPS
-sudo useradd -m -s /bin/bash trade
-sudo mkdir -p /opt/trade
-sudo chown trade:trade /opt/trade
-
-# As the trade user, clone the repo:
-git clone <your-repo-url> /opt/trade
-cd /opt/trade
-```
-
-### Step 2 — Install Python dependencies
-
-```bash
-cd /opt/trade/backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-pip check   # should return no issues
-```
-
-### Step 3 — Configure environment
-
-```bash
-cp backend/.env.example backend/.env
-# Edit backend/.env with real values:
-#   SECRET_KEY — generate a random string (openssl rand -hex 32)
-#   CORS_ORIGINS — add your Vercel frontend URL
-#   DATABASE_URL — point to your PostgreSQL
-#   OPENAI_API_KEY / ANTHROPIC_API_KEY — if using AI features
-#   MARKET_DATA_DIR — where collector writes data
-```
-
-### Step 4 — Install systemd services
-
-```bash
-# Copy service files
-sudo cp backend/trade-api.service /etc/systemd/system/
-sudo cp backend/trade-collector.service /etc/systemd/system/
-
-# Enable and start
-sudo systemctl daemon-reload
-sudo systemctl enable --now trade-api
-sudo systemctl enable --now trade-collector   # optional, for market data collection
-
-# Check status
-sudo systemctl status trade-api
-```
-
-### Step 5 — Verify backend health
-
-```bash
-curl https://your-vps-domain.com/api/v1/health
-# → {"status":"ok","version":"1.0.0","research_only":true,"autonomous_execution":false}
-```
-
----
-
-## 6. Pre-Deploy Checklist
-
-- [ ] `vercel.json` removed from repo root (not needed; Vercel project root is `frontend/`)
-- [ ] `frontend/next.config.js` uses `BACKEND_ORIGIN` with `/api/v1/:path*` rewrite
-- [ ] `frontend/package.json` upgraded to Next.js 14.2.35
-- [ ] `npm run build` succeeds with `BACKEND_ORIGIN` set
-- [ ] `backend/requirements.txt` has `openai>=1.52.0,<2`
-- [ ] Backend `pip check` returns no issues
-- [ ] Backend health route (`/api/v1/health`) imports and responds
-- [ ] VPS `.env` has real `SECRET_KEY`, `DEBUG=false`, correct `CORS_ORIGINS`
-- [ ] VPS backend reachable over HTTPS at `BACKEND_ORIGIN`
-- [ ] `BACKEND_ORIGIN` set in Vercel dashboard environment variables
-
----
-
-## 7. Preview Verification
-
-After deploying to Vercel preview, run these checks:
-
-- [ ] `GET https://<preview-url>/api/v1/health` → HTTP 200, `status: "ok"`, `research_only: true`
-- [ ] `GET https://<preview-url>/api/market/prices` → `source: "Binance.US"`, `BTCUSD` and `ETHUSD` with positive prices
-- [ ] `GET https://<preview-url>/api/market/collection` → `XAUUSD` with positive observation value
-- [ ] Open `/research` and confirm gold observation and USD spot quotes display
-
----
-
-## 8. Rollback / Troubleshooting
-
-| Symptom | Likely Cause | Fix |
-|---------|--------------|-----|
-| Vercel build fails: "BACKEND_ORIGIN is required" | `BACKEND_ORIGIN` not set in Vercel env vars | Add it in Vercel Dashboard → Settings → Environment Variables |
-| API calls return CORS error | VPS backend `CORS_ORIGINS` missing Vercel URL | Add exact Vercel deployment URL to `CORS_ORIGINS` on VPS |
-| API calls go to wrong path / double `/api` | Old `next.config.js` with `/api/:path*` | Confirm rewrite uses `/api/v1/:path*` → `${BACKEND_ORIGIN}/api/v1/:path*` |
-| `pip check` fails on VPS | Dependency conflict | Verify `openai>=1.52.0,<2` in `requirements.txt` |
-| FastAPI import fails on empty route | Health route still `@router.get("")` | Confirm changed to `@router.get("/health")` |
-
----
-
-## 9. Security Notes (Research-Only Posture)
-
-- **No autonomous order placement.** `/api/v1/transaction-plans` submits plans for human review only.
-- **No secrets in repo.** `SECRET_KEY`, API keys, and database credentials live in the VPS `.env` and Vercel encrypted env var store — never committed.
-- **All AI outputs carry evidence classification labels** (FACT / ESTIMATE / HYPOTHESIS / MODEL OUTPUT / UNKNOWN).
-- **Human approval required** before any trade action.
-- **Debug mode off** in production (`DEBUG=false`) to prevent unauthenticated access.
-
----
-
-## 10. Next Steps
-
-1. Deploy the FastAPI backend to your VPS using the systemd service files.
-2. Set up TLS (nginx/Caddy) on the VPS so the backend is reachable over HTTPS.
-3. Record the backend's public HTTPS URL.
-4. Add `BACKEND_ORIGIN` to Vercel environment variables.
-5. Trigger a redeploy in Vercel.
-6. Run the preview verification checks above before promoting to production.
-
----
-
-*Deployment report for the `trade` research workspace — frontend on Vercel, backend on self-hosted VPS.*
+- [ ] Request `/api/v1/health` on both the API and preview origins. Expect HTTP 200, the application version, `status: "ok"`, `research_only: true`, and `autonomous_execution: false`. This is an application health check. A request to `/api/v1/positions` without credentials should return 401.
+- [ ] After the collector runs, request `/api/v1/market/collection` directly and `/api/market/collection` through the preview. Both should show XAUUSD from Gold API with a positive `observation.value` and a dated `observation.observedAt`. On the following run, check that `lastAttempt.retrievedAt` advances with status `saved` or `unchanged`. A missing or unreadable hosted snapshot returns 503. Inspect `journalctl -u trade-collector` and the shared directory if it persists.
+- [ ] Request `/api/market/prices` through the preview. Verify both Binance.US symbols, positive USD prices, and trade timestamps. A partial upstream response can contain just one symbol. Confirm the quotes on the overview and the gold observation on `/research`.
+- [ ] In a preview environment, submit a test plan with a researcher credential. Confirm its returned ID exists in PostgreSQL's `research_records` after restarting the API. Confirm two chat turns with the same conversation ID have separate rows for that user.
+- [ ] Record the revision, preview URL, and check time before promotion. Repeat the read-only checks on production. If they regress, restore the last verified Vercel deployment and check the backend and collector services separately.
