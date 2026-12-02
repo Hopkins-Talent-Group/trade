@@ -1,0 +1,8 @@
+# FastAPI web worker on Python 3.11 with SQLite.
+fastapi==0.165.0
+uvicorn==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.3
+SQLAlchemy==2.0.58
+python-jose[cryptography]==3.5.0
+python-dotenv==1.2.4

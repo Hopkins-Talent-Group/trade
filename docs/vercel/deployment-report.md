@@ -2,6 +2,8 @@
 
 The Next.js frontend runs on Vercel. The VPS runs FastAPI and a five-minute market collector. The preview checks below establish whether both deployments work together. Hosted verification is pending.
 
+For PythonAnywhere Free, use the single-worker SQLite setup and manual collection instructions in the [PythonAnywhere deployment guide](../pythonanywhere/deployment.md).
+
 ## Request paths
 
 | Frontend request | Handler and source |
