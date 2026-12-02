@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     AI_MODEL: str = "gpt-4o-mini"
 
     # C++ Engine bridge
-    CPP_ENGINE_PATH: str = "./cpp_engine"
+    CPP_ENGINE_PATH: str = str(Path(__file__).resolve().parents[3] / "build" / "mnq-robot")
     CPP_ENGINE_ENABLED: bool = False
 
     @model_validator(mode="after")
