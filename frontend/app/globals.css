@@ -92,52 +92,158 @@ nav a[aria-current="page"], nav a:hover {
 }
 
 .spot-prices {
-  display: grid;
-  grid-template-columns: minmax(130px, .8fr) repeat(2, minmax(0, 1.2fr)) auto;
-  align-items: center;
-  gap: 16px 24px;
-  padding-block: 18px;
+  padding-block: 12px 20px;
   border-bottom: 1px solid var(--line);
 }
-.spot-source h2 {
+.spot-heading, .market-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 6px 14px;
+}
+.spot-heading {
+  justify-content: space-between;
+  align-items: center;
+}
+.spot-heading h2, .spot-value strong {
   font-size: 17px;
   font-weight: 550;
 }
-.spot-source a, .spot-refresh {
-  color: var(--green);
-  font-size: 13px;
+.market-section {
+  min-width: 0;
+  border-top: 1px solid var(--line);
 }
-.spot-source a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.market-heading {
+  flex-wrap: wrap;
+  padding: 10px 0;
+  font-family: var(--display);
+  font-size: 24px;
+  line-height: 1.2;
+}
+.market-heading span {
+  font-family: "DM Sans Variable", system-ui, sans-serif;
+}
+.spot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: 10px 16px;
+  padding-bottom: 18px;
+}
+.gold-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(6px, 2vw, 20px);
+  overflow-wrap: anywhere;
+}
+.gold-grid .spot-pair {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 2px;
+}
+.gold-grid .spot-value {
+  display: contents;
+}
+.stocks-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .spot-value, .spot-refresh {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 2px 8px;
 }
-.spot-value span, .spot-time {
+.spot-value span, .spot-time, .market-heading span {
   color: var(--muted);
   font-size: 12px;
+  font-weight: 400;
 }
 .spot-value strong, .spot-time {
   font-variant-numeric: tabular-nums;
 }
-.spot-value strong {
-  font-size: 17px;
-  font-weight: 550;
+.spot-time a, .spot-refresh {
+  color: var(--green);
 }
-.spot-time {
-  margin-top: 2px;
+.spot-time a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .spot-refresh {
   align-items: center;
-  justify-self: end;
   min-height: 44px;
+  font-size: 13px;
 }
 .spot-refresh:disabled {
   opacity: .65;
+}
+
+.market-ticker {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.market-ticker h4, .ticker-strip strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.ticker-window {
+  min-width: 0;
+  grid-column: 1 / -1;
+  max-height: 12rem;
+  overflow: auto;
+  padding-block: 10px;
+}
+.ticker-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 8px 16px;
+}
+.ticker-strip li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.ticker-strip small { font-size: 11px; }
+.ticker-strip[aria-hidden="true"] { display: none; }
+.ticker-control {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding-inline: 6px;
+  color: var(--green);
+}
+.ticker-control:focus-visible, .ticker-window:focus-visible {
+  outline-offset: -2px;
+}
+@keyframes market-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .market-ticker[data-moving="true"] { grid-template-columns: auto auto minmax(0, 1fr); }
+  .market-ticker[data-moving="true"] .ticker-window { grid-column: auto; overflow: clip; }
+  .market-ticker[data-moving="true"] .ticker-track {
+    display: flex;
+    width: max-content;
+    animation-name: market-scroll;
+    animation-delay: 2s;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+  .market-ticker[data-moving="true"] .ticker-strip {
+    display: flex;
+    gap: 28px;
+    padding-inline-end: 28px;
+    white-space: nowrap;
+  }
+  .market-ticker:hover .ticker-track,
+  .market-ticker:has(:focus-visible) .ticker-track { animation-play-state: paused; }
 }
 
 .brief {
@@ -350,15 +456,10 @@ h1 em {
 }
 
 @media (max-width: 760px) {
-  .spot-prices {
+  .stocks-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 18px;
-    padding-block: 12px 16px;
   }
-  .spot-refresh {
-    grid-row: 1;
-    grid-column: 2;
-  }
+  .market-ticker { column-gap: 8px; }
   .masthead-inner {
     flex-wrap: wrap;
     gap: 0 20px;
