@@ -2,11 +2,13 @@
 
 The Next.js frontend runs on Vercel. The VPS runs FastAPI and a five-minute market collector. The preview checks below establish whether both deployments work together. Hosted verification is pending.
 
+For PythonAnywhere Free, use the single-worker SQLite setup and manual collection instructions in the [PythonAnywhere deployment guide](../pythonanywhere/deployment.md).
+
 ## Request paths
 
 | Frontend request | Handler and source |
 | --- | --- |
-| `GET /api/market/prices` | Next.js fetches the latest BTC/USD and ETH/USD trades from Binance.US. |
+| `GET /api/market/prices` | Next.js returns USD gold, equity and crypto observations with per-quote provenance. The separate Nasdaq Composite close uses index points and a trading date. |
 | `GET /api/market/collection` | Next.js rewrites the request to FastAPI at `/api/v1/market/collection`. FastAPI reads the collector's atomically published `latest.json` on the VPS. |
 | `/api/v1/*` | Next.js forwards the path to FastAPI. Browser clients use the same origin as the frontend. |
 
@@ -52,12 +54,22 @@ Use Python 3.11, PostgreSQL, and an HTTPS reverse proxy such as Caddy or nginx. 
 
 Import the repository with **Root Directory** set to `frontend` and **Framework Preset** set to **Next.js**. Use the framework's default build settings and a supported Node.js runtime (22.13+ or 24 LTS). Set the server-side `BACKEND_ORIGIN` **before the first build** in both Preview and Production to the appropriate API HTTPS origin, for example `https://api.example.com`. Redeploy after changing it. [Vercel monorepo setup](https://vercel.com/docs/monorepos)
 
+For bullion, set `METALS_DEV_API_KEY` in the frontend project's server-side environment. The Metals.Dev authority API supplies `lbma_gold_am` and `lbma_gold_pm` in USD per troy ounce. The two London auctions start at 10:30 and 15:00 local time. The panel labels the provider's collection timestamp as “Feed updated” and caches the benchmark response for eight hours. XAU/USD spot is sourced independently from Gold API. Without a key the benchmark rows show “Feed not connected”. For public display, use a subscription with the appropriate benchmark rights. Metals.Dev lists authority rates as a paid feature from 1 January 2027. [Metals.Dev authority API](https://metals.dev/docs) · [LBMA auction prices](https://www.lbma.org.uk/prices-and-data/about-lbma-dauly-auction-prices) · [ICE benchmark licensing](https://www.ice.com/iba/lbma-precious-metals)
+
+The US Stocks panel shows the Nasdaq Composite daily close in points and seven Big Tech stocks in USD. EODHD’s demo token covers AAPL, MSFT, AMZN and TSLA with a 15–20 minute delay. Setting the server-side `EODHD_API_TOKEN` enables requests for the other Big Tech stocks under the subscription. Daily USD prices in the published iShares holdings files fill coverage gaps. Each holding displays its fund source and as-of date. [Nasdaq Composite via FRED](https://fred.stlouisfed.org/series/NASDAQCOM) · [EODHD delayed quotes](https://eodhd.com/financial-apis/live-ohlcv-stocks-api) · [iShares TOPT](https://www.ishares.com/us/products/339779/ishares-top-20-u-s-stocks-etf)
+
+The Overview shows gold spot and the two LBMA benchmarks in one row. The US Stocks section follows with the Nasdaq Composite and Big Tech quotes. Its stock ticker lists Big Tech first, then the USD-priced equities in the latest SOXX holdings file. Overlapping equities appear once. The Nasdaq and holdings files are cached for one hour. [iShares SOXX holdings](https://www.ishares.com/us/products/239705/ishares-semiconductor-etf/latest-holdings.csv)
+
+Crypto shows BTC, ETH, SOL, XRP, DOGE and ADA in a fixed grid. Its ticker adds BNB, BCH, LTC, LINK, AVAX, DOT, XLM and HBAR. Each pair displays the latest Binance.US trade price in USD and its trade time in UTC. [Binance.US recent trades](https://docs.binance.us/#get-recent-trades)
+
+Each ticker has its own Pause and Resume control. Pausing or focusing the quote list freezes its prices and shows them in a stationary, scrollable list. Resume displays the latest quotes. Reduced-motion preferences show the stationary list by default. Screen readers encounter each quote once.
+
 For local development, run `npm ci` and `npm run dev` from `frontend/`. With `BACKEND_ORIGIN` unset, versioned calls reach `http://127.0.0.1:8000`, and the collection handler can read a local collector snapshot. Set `BACKEND_ORIGIN` to exercise the hosted proxy path locally. To reproduce a production build, run `npm run lint` and `BACKEND_ORIGIN=https://api.example.com npm run build`.
 
 ## Verify a preview before promotion
 
 - [ ] Request `/api/v1/health` on both the API and preview origins. Expect HTTP 200, the application version, `status: "ok"`, `research_only: true`, and `autonomous_execution: false`. This is an application health check. A request to `/api/v1/positions` without credentials should return 401.
 - [ ] After the collector runs, request `/api/v1/market/collection` directly and `/api/market/collection` through the preview. Both should show XAUUSD from Gold API with a positive `observation.value` and a dated `observation.observedAt`. On the following run, check that `lastAttempt.retrievedAt` advances with status `saved` or `unchanged`. A missing or unreadable hosted snapshot returns 503. Inspect `journalctl -u trade-collector` and the shared directory if it persists.
-- [ ] Request `/api/market/prices` through the preview. Verify both Binance.US symbols, positive USD prices, and trade timestamps. A partial upstream response can contain just one symbol. Confirm the quotes on the overview and the gold observation on `/research`.
+- [ ] Request `/api/market/prices` through the preview. Verify XAUUSD, both LBMA sessions when configured, the dated Nasdaq Composite close, the Big Tech and semiconductor watchlist, and the 14 USD crypto pairs across the grid and ticker. Check timestamps on trades and dates on daily holdings prices. A provider outage can return a partial response. Confirm the gold unit and equity delay on the overview and the collected gold observation on `/research`.
 - [ ] In a preview environment, submit a test plan with a researcher credential. Confirm its returned ID exists in PostgreSQL's `research_records` after restarting the API. Confirm two chat turns with the same conversation ID have separate rows for that user.
 - [ ] Record the revision, preview URL, and check time before promotion. Repeat the read-only checks on production. If they regress, restore the last verified Vercel deployment and check the backend and collector services separately.
