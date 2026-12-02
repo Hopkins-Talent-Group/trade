@@ -111,6 +111,15 @@ if(MANIFEST_BUILD_TESTS)
     endif()
 
     gtest_discover_tests(trading_framework_tests)
+
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME FuturesResearchCLI
+            COMMAND ${CMAKE_COMMAND} -E env
+                "FUTURES_BOT=$<TARGET_FILE:mnq-robot>"
+                "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}"
+                ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_futures_research.py)
+    endif()
 endif()
 
 add_library(trading_framework
@@ -141,11 +150,12 @@ target_link_libraries(trading_framework
 )
 
 # C6 — Orchestration executable: --asset MNQ|MGC + health check
-add_executable(mnq-robot src/main.cpp)
+add_executable(mnq-robot src/main.cpp src/ResearchRun.cpp)
 
 target_link_libraries(mnq-robot
     PRIVATE
         trading_framework
+        nlohmann_json::nlohmann_json
 )
 
 target_include_directories(mnq-robot
