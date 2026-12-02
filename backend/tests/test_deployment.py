@@ -59,6 +59,8 @@ class DeploymentTests(unittest.TestCase):
                 plan = dict(instrument_id="TEST", side="BUY", quantity=1, price="1.00",
                             timestamp="2026-12-01T00:00:00Z", thesis="test", evidence="fixture",
                             human_approval=True)
+                pending = client.post("/api/v1/transaction-plans", json={**plan, "human_approval": False})
+                self.assertEqual(pending.status_code, 400)
                 result = client.post("/api/v1/transaction-plans", json=plan)
                 self.assertEqual(result.status_code, 201)
                 plan_id = result.json()["plan_id"]
