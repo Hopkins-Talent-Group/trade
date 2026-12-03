@@ -70,7 +70,9 @@ Check each symbol's returned status. A missing or unreadable snapshot gives HTTP
 
 ## Connect and verify
 
-Run these checks against the PythonAnywhere hostname. The expected statuses are 200 for health, 401 for positions without a researcher credential, and 200 for a published collection.
+The deployed hostname is `vitrixlab.pythonanywhere.com`. On 3 December 2026 (Manila), its public health endpoint returned HTTP 200 for version `1.0.0` with research mode enabled and autonomous execution disabled. [Backend health](https://vitrixlab.pythonanywhere.com/api/v1/health) · [Deployed API schema](https://vitrixlab.pythonanywhere.com/api/v1/openapi.json)
+
+Run these checks against your assigned hostname. The expected statuses are 200 for health, 401 for positions without a researcher credential, and 200 for a published collection.
 
 ```bash
 curl -fsS "https://$trade_domain/api/v1/health"
@@ -78,4 +80,4 @@ curl -sS -o /dev/null -w '%{http_code}\n' "https://$trade_domain/api/v1/position
 curl -fsS "https://$trade_domain/api/v1/market/collection"
 ```
 
-Set Vercel's server-side `BACKEND_ORIGIN` to `https://` followed by the exact assigned hostname in the target environment and redeploy the frontend. Check `/api/v1/health`, `/api/v1/positions` and `/api/market/collection` through the Vercel preview before promoting it. A successful health response has `research_only: true` and `autonomous_execution: false`. The private endpoints require a signed researcher credential. [Frontend deployment](../vercel/deployment-report.md)
+Vercel builds default to `https://vitrixlab.pythonanywhere.com`. For another backend, set `BACKEND_ORIGIN` to its HTTPS origin in the target environment and redeploy. Check `/api/v1/health`, `/api/v1/positions` and `/api/market/collection` through the Vercel preview before promoting it. The private endpoints require a signed researcher credential. [Frontend deployment](../vercel/deployment-report.md)
