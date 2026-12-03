@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 
+const collectionUrl = "/api/market/collection";
+
 type Series = {
   symbol: string;
   unit: string;
@@ -25,7 +27,7 @@ export function MarketCollection() {
     let timer: ReturnType<typeof setTimeout>;
     async function load() {
       try {
-        const response = await fetch("/api/market/collection", { cache: "no-store", signal: controller.signal });
+        const response = await fetch(collectionUrl, { cache: "no-store", signal: controller.signal });
         if (!response.ok) throw new Error("Unavailable");
         const snapshot = await response.json();
         if (!controller.signal.aborted) {
@@ -67,7 +69,7 @@ export function MarketCollection() {
             </div>
           );
         })}
-        <a className="source-link" href="/api/market/collection">Collection data <ArrowUpRight size={15} aria-hidden="true" /></a>
+        <a className="source-link" href={collectionUrl}>Collection data <ArrowUpRight size={15} aria-hidden="true" /></a>
       </div>
     </aside>
   );

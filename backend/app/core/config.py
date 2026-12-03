@@ -1,7 +1,12 @@
 """Application configuration from environment variables."""
 
-from pydantic_settings import BaseSettings
+from pathlib import Path
 from typing import List
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings
+
+from app.market_data import DEFAULT_DIR
 
 
 class Settings(BaseSettings):
@@ -20,6 +25,8 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = "postgresql+psycopg2://postgres:postgres@localhost:5432/trade"
 
+    MARKET_DATA_DIR: Path = DEFAULT_DIR
+
     # Redis / Celery
     REDIS_URL: str = "redis://localhost:6379/0"
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
@@ -32,8 +39,17 @@ class Settings(BaseSettings):
     AI_MODEL: str = "gpt-4o-mini"
 
     # C++ Engine bridge
-    CPP_ENGINE_PATH: str = "./cpp_engine"
+    CPP_ENGINE_PATH: str = str(Path(__file__).resolve().parents[3] / "build" / "mnq-robot")
     CPP_ENGINE_ENABLED: bool = False
+
+    @model_validator(mode="after")
+    def validate_production(self):
+        if self.ENVIRONMENT == "production":
+            if self.DEBUG:
+                raise ValueError("Production requires DEBUG=false")
+            if len(self.SECRET_KEY) < 32 or self.SECRET_KEY == "replace-with-a-long-random-string":
+                raise ValueError("Set a private SECRET_KEY of at least 32 characters in production")
+        return self
 
     class Config:
         env_file = ".env"
