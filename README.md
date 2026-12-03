@@ -25,3 +25,7 @@ The research API is hosted on PythonAnywhere. [API health](https://vitrixlab.pyt
 ## Futures research
 
 The `mnq-robot replay` and `mnq-robot paper` commands share an explainable strategy, portfolio risk checks and a simulated fill ledger for Micro Gold and Micro Nasdaq-100 futures. Run the synthetic example or supply your own dated bars to measure results after costs. [Replay and paper trading guide](docs/futures-simulation.md)
+
+## Spot gold research
+
+Directive 002 has an offline USGOLD paper simulator. It validates a long-entry signal against a dated bid/ask quote, sizes it in whole troy ounces, and replays partial fills and protective exits. The bundled example runs locally with synthetic inputs. [Run the example](docs/DIRECTIVE-002.md#run-the-offline-paper-example) · [Entry signal schema](schemas/usgold-entry.schema.json)

@@ -20,54 +20,30 @@ The existing FastAPI service queues plans for human review. The C++ gateway simu
 3. **Gatekeeper** authenticates the sender, validates the schema and enforces the time, quote, direction, confidence and reward/risk rules below. It persists the acceptance or rejection with the signal ID and reason.
 4. **Paper execution engine** reads broker equity, buying power, positions and working orders. It independently verifies eligibility, recalculates size and reserves risk before submitting a bracket. Reconciliation and emergency controls remain available independently of the Analyst.
 
+## Run the offline paper example
+
+From the repository root, install the research tool dependencies in a Python 3.11+ virtual environment and run the fixture.
+
+```sh
+python -m pip install -r backend/requirements-gold.txt
+python -m backend.app.gold_paper examples/usgold-entry.sample.json examples/usgold-paper.sample.json
+```
+
+The command validates the signal, applies the recorded decision time and checks the executable ask. It sizes one bracket using whole ounces, the remaining account risk, round-trip costs, buying power and the order-size limit. In the fixture, buying power caps the entry at 28 oz. Only 10 oz fill. A halt cancels the 18 oz remainder, and the target sells the held 10 oz. The simulated net result is USD 191.00 after USD 5.00 in costs.
+
+Each run starts flat and evaluates one signal against one account snapshot. Supply the remaining aggregate risk after existing reservations. Omitting the scenario's `events` array produces a pre-trade evaluation with zero fills. Quote events carry source and receipt times and available bid/ask sizes. Buy stops use the ask trigger and protective stops use the bid trigger. A triggered stop can fill across multiple quotes. The `halt` and `flatten` events cancel working entry quantities. Flattening also sells the simulated holding as subsequent bids become available. Open quantities at the end of input remain open. The output reports net P&L only after a filled bracket closes.
+
+Offline replay uses supplied quotes and simulated protection. The institutional data feed, account-wide durable reservations, authenticated operator commands, broker acknowledgments, and restart reconciliation remain requirements for a connected paper adapter. [Offline implementation](../backend/app/gold_paper.py)
+
 ## Data contract
 
 Validate incoming entry signals against JSON Schema Draft 7 with UUID and date-time format checking enabled. Prices are USD per troy ounce. Cross-field, market-state and account checks run after schema validation and again immediately before submission.
 
-```json
-{
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "USGOLD paper entry signal",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["strategy_id", "signal_id", "asset", "timestamp", "expires_at", "action", "entry_price", "take_profit", "stop_loss", "risk_reward", "max_risk_pct", "confidence_score"],
-  "properties": {
-    "strategy_id": {"type": "string", "minLength": 1},
-    "signal_id": {"type": "string", "format": "uuid"},
-    "asset": {"const": "XAU/USD"},
-    "timestamp": {"type": "string", "format": "date-time", "pattern": "Z$"},
-    "expires_at": {"type": "string", "format": "date-time", "pattern": "Z$"},
-    "action": {"enum": ["BUY_LIMIT", "BUY_STOP"]},
-    "entry_price": {"type": "number", "exclusiveMinimum": 0},
-    "take_profit": {"type": "number", "exclusiveMinimum": 0},
-    "stop_loss": {"type": "number", "exclusiveMinimum": 0},
-    "risk_reward": {"type": "number", "minimum": 3},
-    "max_risk_pct": {"type": "number", "exclusiveMinimum": 0, "maximum": 2},
-    "confidence_score": {"type": "number", "minimum": 80, "maximum": 100},
-    "comment": {"type": "string"}
-  }
-}
-```
+[USGOLD entry schema](../schemas/usgold-entry.schema.json)
 
 A synthetic example for replay uses a decision time of 01:02 UTC on 4 December 2026 and a fresh broker bid/ask of 3500.990/3501.010. The buy limit rests below the ask. The proposed reward of 19.60 USD/oz divided by 4.90 USD/oz at risk gives 4.00 before costs.
 
-```json
-{
-  "strategy_id": "GOLD_AI_v1",
-  "signal_id": "b6f539a2-3e5d-4faa-9b4d-62c8e4a5ef15",
-  "asset": "XAU/USD",
-  "timestamp": "2026-12-04T01:01:00Z",
-  "expires_at": "2026-12-04T02:01:00Z",
-  "action": "BUY_LIMIT",
-  "entry_price": 3500.96,
-  "take_profit": 3520.56,
-  "stop_loss": 3496.06,
-  "risk_reward": 4.00,
-  "max_risk_pct": 2.0,
-  "confidence_score": 85,
-  "comment": "Simulated pullback to support on completed bars."
-}
-```
+[Synthetic entry signal](../examples/usgold-entry.sample.json) · [Paper account, quotes and events](../examples/usgold-paper.sample.json)
 
 **Gatekeeper rules**
 
@@ -106,6 +82,6 @@ The 2% maximum applies to **estimated pre-trade loss**. A gap or adverse fill ca
 ## Open decisions and engineering backlog
 
 1. Identify the account owner and risk reviewer. Record product eligibility, paper access, data rights, maximum quote age, aggregate exposure limit, and cost assumptions. Keep broker integration blocked until its prerequisites are recorded.
-2. Set up the proposed `vitrixLab/gold-trading-engine` Python workspace for the spot-gold module. Implement the data adapter, Analyst prompt and replay fixtures. Version the schema and gatekeeper rules together. Implement decimal sizing and run the rejection and boundary cases before connecting a broker.
+2. Extend the in-repository offline module with the qualified data adapter and Analyst prompt. Version the schema, gatekeeper rules and replay fixtures together. Run the rejection and sizing boundary tests before connecting a broker.
 3. Implement the durable order ledger, broker reconciliation and separate halt/flatten controls. Exercise them against a simulated broker, then against the authorized paper account.
 4. Publish the backtest and paper trial results with the exact revisions, datasets, broker capabilities and incidents. A live-account review is a separate decision under the operating protocol.
