@@ -2,6 +2,8 @@
 
 A research-first workspace for recording portfolio state, market data, major events, hypotheses, quantitative findings, and evidence-backed investment plans. Replace the `<PLACEHOLDER>` values below with your instrument, region, currency, and venue details.
 
+The research API is hosted on PythonAnywhere. [API health](https://vitrixlab.pythonanywhere.com/api/v1/health) · [Deployed API schema](https://vitrixlab.pythonanywhere.com/api/v1/openapi.json)
+
 ## Operating principles
 - Research and analysis are separate from trade authorization and execution.
 - Every observation must carry a source, timestamp, timezone, retrieval time, and confidence.
