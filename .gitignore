@@ -47,3 +47,6 @@ manifest_foundation
 .coverage
 .pytest_cache/
 .tox/
+
+# Playwright integration test output
+/frontend/test-results/
