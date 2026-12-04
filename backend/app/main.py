@@ -57,14 +57,3 @@ async def private_account_responses(request, call_next):
 async def healthz():
     """Liveness probe."""
     return {"status": "ok"}
-
-
-@app.get("/api/v1/health", tags=["health"])
-async def health():
-    """Readiness probe with dependency checks."""
-    return {
-        "status": "ok",
-        "version": "1.0.0",
-        "research_only": True,
-        "autonomous_execution": False,
-    }
