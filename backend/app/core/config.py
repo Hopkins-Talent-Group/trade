@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from typing import List
+from urllib.parse import urlsplit
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings
@@ -19,6 +20,8 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "change-me-in-production"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    GOOGLE_CLIENT_ID: str = ""
+    AUTH_FRONTEND_ORIGIN: str = "http://localhost:3000"
     ALLOWED_HOSTS: List[str] = ["*"]
     CORS_ORIGINS: List[str] = ["http://localhost:3000"]
 
@@ -44,6 +47,12 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production(self):
+        if self.GOOGLE_CLIENT_ID:
+            url = urlsplit(self.AUTH_FRONTEND_ORIGIN)
+            local = self.ENVIRONMENT != "production" and url.hostname in {"localhost", "127.0.0.1", "::1"}
+            if (not url.hostname or url.username or url.password or url.path or url.query or url.fragment
+                    or (url.scheme != "https" and not (local and url.scheme == "http"))):
+                raise ValueError("Set AUTH_FRONTEND_ORIGIN to the exact HTTPS frontend origin or local development origin")
         if self.ENVIRONMENT == "production":
             if self.DEBUG:
                 raise ValueError("Production requires DEBUG=false")

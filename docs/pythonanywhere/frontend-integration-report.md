@@ -1,25 +1,18 @@
 # Frontend–PythonAnywhere Backend Integration Report
 
-**Date:** 3 December 2026  
-**Repository:** `trade`  
-**Branch:** `feat/market-dashboard-pythonanywhere`  
-**Frontend:** Next.js 16.4.6 on Vercel  
-**Backend:** FastAPI on PythonAnywhere Free (`vitrixlab.pythonanywhere.com`)  
-**Status:** Frontend integrated — health verified, market data pending collector run
+| Deployment | Value |
+| --- | --- |
+| Checked | 3 December 2026 (Manila) |
+| Routing revision | `6a0aecb` on `feat/vercel-pythonanywhere-routing` in `vitrixLab/trade` |
+| Frontend | Next.js 16.4.6 at [trade-coral-ten.vercel.app](https://trade-coral-ten.vercel.app) |
+| Backend | FastAPI on PythonAnywhere Free at [vitrixlab.pythonanywhere.com](https://vitrixlab.pythonanywhere.com/api/v1/health) |
+| Production status | API reachable, saved market collection unavailable |
 
 ---
 
 ## 1. Summary
 
-The Next.js frontend has been integrated with the PythonAnywhere-hosted FastAPI backend. The frontend's `next.config.js` already supports a `BACKEND_ORIGIN` environment variable that proxies `/api/v1/*` requests to the backend. With `BACKEND_ORIGIN=https://vitrixlab.pythonanywhere.com`, the frontend successfully reaches the backend health endpoint through the proxy.
-
-**What works:**
-- Frontend → PythonAnywhere backend proxy (`/api/v1/health` returns HTTP 200)
-- Direct PythonAnywhere backend health returns HTTP 200
-- Research-only posture confirmed (`research_only: true`, `autonomous_execution: false`)
-
-**What needs action:**
-- Market collection endpoint returns HTTP 503 ("Market collection unavailable") because no collector has run on PythonAnywhere to publish `latest.json`. Run the collector manually on PythonAnywhere to populate the snapshot.
+The deployed Vercel frontend reaches the PythonAnywhere research API. Vercel preview and production builds default to PythonAnywhere. `BACKEND_ORIGIN` overrides the destination at build time. The dashboard's independent price endpoint returned HTTP 200. The saved observations panel received HTTP 503 from its collection endpoint.
 
 ---
 
@@ -59,7 +52,7 @@ module.exports = {
 
 ### Routing behavior
 
-| Frontend path | Local (no BACKEND_ORIGIN) | Vercel (BACKEND_ORIGIN set) | Destination |
+| Frontend path | Local (no BACKEND_ORIGIN) | Vercel (default) | Destination |
 |---------------|---------------------------|------------------------------|-------------|
 | `/api/v1/health` | `http://127.0.0.1:8000/api/v1/health` | `https://vitrixlab.pythonanywhere.com/api/v1/health` | Backend proxy |
 | `/api/v1/positions` | `http://127.0.0.1:8000/api/v1/positions` | `https://vitrixlab.pythonanywhere.com/api/v1/positions` | Backend proxy |
@@ -71,105 +64,43 @@ module.exports = {
 
 ## 3. Verification Results
 
-Tests run locally on 3 December 2026 with the frontend pointed at PythonAnywhere:
+Public HTTPS checks on 3 December 2026 (Manila) returned these results.
 
-### 3.1 Backend health (via frontend proxy)
+| Production request | HTTP | Response |
+| --- | --- | --- |
+| [Vercel homepage](https://trade-coral-ten.vercel.app/) | 200 | HTML dashboard |
+| [Vercel health](https://trade-coral-ten.vercel.app/api/v1/health) and [PythonAnywhere health](https://vitrixlab.pythonanywhere.com/api/v1/health) | 200 | Both returned `status: ok`, version `1.0.0`, `research_only: true`, and `autonomous_execution: false` |
+| [Vercel OpenAPI schema](https://trade-coral-ten.vercel.app/api/v1/openapi.json) | 200 | JSON schema endpoint |
+| [Vercel dashboard prices](https://trade-coral-ten.vercel.app/api/market/prices) | 200 | JSON response from the frontend price handler. Individual quotes were outside this status check. |
+| [Vercel collection alias](https://trade-coral-ten.vercel.app/api/market/collection) and [PythonAnywhere collection](https://vitrixlab.pythonanywhere.com/api/v1/market/collection) | 503 | Both returned `{"detail":"Market collection unavailable"}` |
 
-```
-$ curl -s http://localhost:3000/api/v1/health
-{"status":"ok","version":"1.0.0","research_only":true,"autonomous_execution":false}
-```
-**Result:** ✅ HTTP 200 — research mode enabled, autonomous execution disabled.
+## 4. What the collection response establishes
 
-### 3.2 Backend health (direct)
+FastAPI reads `latest.json` from its configured `MARKET_DATA_DIR`. A missing or unreadable file, invalid JSON, or an unexpected currency or series structure produces the same 503. Establishing which condition occurred requires checking the configured directory and snapshot on the host. The public response does not establish when the collector last ran. [Collection handler](../../backend/app/api/v1/endpoints/market.py)
 
-```
-$ curl -s https://vitrixlab.pythonanywhere.com/api/v1/health
-{"status":"ok","version":"1.0.0","research_only":true,"autonomous_execution":false}
-```
-**Result:** ✅ HTTP 200 — PythonAnywhere backend is live.
+## 5. Recover and verify on PythonAnywhere
 
-### 3.3 Market collection (via frontend proxy)
-
-```
-$ curl -s http://localhost:3000/api/v1/market/collection
-{"detail":"Market collection unavailable"}
-```
-**Result:** ⚠️ HTTP 503 — no `latest.json` snapshot published on PythonAnywhere yet.
-
-### 3.4 Market collection (direct to PythonAnywhere)
-
-```
-$ curl -s https://vitrixlab.pythonanywhere.com/api/v1/market/collection
-{"detail":"Market collection unavailable"}
-```
-**Result:** ⚠️ HTTP 503 — same as via proxy; the backend itself has no published snapshot.
-
-### 3.5 Frontend home page
-
-```
-$ curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/
-200
-```
-**Result:** ✅ HTTP 200 — dashboard loads.
-
----
-
-## 4. Root Cause of 503
-
-The PythonAnywhere backend's `/api/v1/market/collection` endpoint reads `latest.json` from `MARKET_DATA_DIR` (see `backend/app/api/v1/endpoints/market.py`). That file is created by the collector:
-
-```bash
-python3 -m backend.app.market_data collect
-```
-
-Until the collector runs at least once on PythonAnywhere, `latest.json` does not exist and the endpoint returns 503. This is expected behavior per the deployment guide:
-
-> "New free accounts require another manual run to refresh this file on the host."
-
-The free PythonAnywhere account has no scheduled tasks, so collection must be run manually from a Bash console whenever fresh data is needed.
-
----
-
-## 5. Next Steps on PythonAnywhere
-
-### Step 1 — Run the collector
-
-Open a Bash console on PythonAnywhere:
+The release used for the production checks can recover immediately from a missing or malformed snapshot. In a PythonAnywhere Bash console, run the existing collector with the directory configured in `~/trade-data/.env`. This command uses the standard location.
 
 ```bash
 cd "$HOME/trade/backend"
 .venv/bin/python -m app.market_data --directory "$HOME/trade-data/market" collect
 ```
 
-Expected output (all feeds saved):
+The backend update makes `pa_site.py init` collect once when the snapshot is missing or invalid. Repeating initialization preserves a readable, valid snapshot. After installing the update, use `.venv/bin/python pa_site.py collect` from the backend directory for manual refreshes. It reads the same settings as the web worker and prints each provider's result. For a filesystem permission error, check that the API account can read the snapshot and that the collector can write its parent directory. New free accounts use manual refreshes. Older eligible accounts can run one daily task. [Deployment guide](deployment.md) · [PythonAnywhere scheduled tasks](https://help.pythonanywhere.com/pages/ScheduledTasks/)
 
-```json
-[
-  {"symbol": "XAUUSD", "retrievalId": 1, "status": "saved", "error": null},
-  {"symbol": "EURUSD", "retrievalId": 2, "status": "saved", "error": null},
-  {"symbol": "BTCUSD", "retrievalId": 3, "status": "saved", "error": null},
-  {"symbol": "ETHUSD", "retrievalId": 4, "status": "saved", "error": null}
-]
-```
-
-### Step 2 — Verify market collection
+Verify the backend and the exact alias requested by the dashboard.
 
 ```bash
-curl -fsS "https://vitrixlab.pythonanywhere.com/api/v1/market/collection"
+curl -fsS https://vitrixlab.pythonanywhere.com/api/v1/market/collection
+curl -fsS https://trade-coral-ten.vercel.app/api/market/collection
 ```
 
-Should return HTTP 200 with `"currency": "USD"` and a `series` array containing XAUUSD, EURUSD, BTCUSD, ETHUSD observations.
+On HTTP 200, inspect each of XAUUSD, EURUSD, BTCUSD and ETHUSD. A successful retrieval has `lastAttempt.status` of `saved` or `unchanged`. Check the positive `observation.value`, its source time or trading date in `observation.observedAt`, and the retrieval time in `lastAttempt.retrievedAt`. An `empty` or `error` attempt can coexist with a previously saved observation. A symbol with no successful retrieval has a null observation.
 
-### Step 3 — Re-verify through frontend proxy
+### Local verification of the backend update
 
-```bash
-curl -s http://localhost:3000/api/v1/market/collection | python3 -m json.tool
-```
-
-Should now return the same snapshot data proxied through Vercel.
-
----
+On 3 December, a local deployment of the packaged backend with the pinned PythonAnywhere dependencies saved real observations for all four feeds. A second initialization preserved the snapshot. A manual refresh reported three saved observations and one unchanged EURUSD reference rate. The local Uvicorn worker returned HTTP 200 for health and served the refreshed snapshot over its Unix socket. Production recovery still requires an on-host collection and an HTTP check through Vercel.
 
 ## 6. Local Development Reference
 
@@ -202,20 +133,11 @@ python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 # Terminal 2 — frontend
 cd frontend
-npm run dev   # BACKEND_ORIGIN unset → uses http://127.0.0.1:8000
+MARKET_DATA_DIR="/tmp/trade_market_data" npm run dev   # Local snapshot handler and local API
 ```
 
 ---
 
-## 7. Git Status
+## 7. Revision history
 
-| Commit | Description |
-|--------|-------------|
-| `95944a9` | Fix backend: extract DEFAULT_DIR to constants module |
-| `b4896b0` | Add free finance API research for featured instruments |
-
-Branch `feat/market-dashboard-pythonanywhere` is ahead of origin by 2 commits. Uncommitted: `frontend/next-env.d.ts` (modified by `next dev`) and `frontend/AGENTS.md` (auto-generated).
-
----
-
-*Integration report based on live testing against `vitrixlab.pythonanywhere.com` on 3 December 2026.*
+Downstream PR #9 merged routing commit `6a0aecb` from `feat/vercel-pythonanywhere-routing` into `vitrixLab/trade:main`. Commit `ca43742` added the original integration report on the routing branch. The API health response identifies the application version only. [Downstream PR #9](https://github.com/vitrixLab/trade/pull/9)

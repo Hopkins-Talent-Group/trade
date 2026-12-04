@@ -22,7 +22,7 @@ Checked 2 December 2026 against the provider's published limits.
 To build the upload ZIP locally, check out the revision to deploy and run this command from the repository root. The archive contains the committed API source and deployment guides.
 
 ```bash
-git archive --format=zip --output=trade-backend.zip HEAD -- backend/app backend/pa_site.py backend/requirements-pythonanywhere.txt docs/pythonanywhere/deployment.md docs/vercel/deployment-report.md
+git archive --format=zip --output=trade-backend.zip HEAD -- backend/app backend/pa_site.py backend/requirements-pythonanywhere.txt docs/pythonanywhere/deployment.md docs/pythonanywhere/frontend-integration-report.md docs/vercel/deployment-report.md
 ```
 
 1. Upload `trade-backend.zip` to your home directory using the Files page. Open a Bash console on PythonAnywhere and run the following. A checkout containing this revision at `~/trade` can start at the `cd` command.
@@ -43,7 +43,7 @@ git archive --format=zip --output=trade-backend.zip HEAD -- backend/app backend/
    .venv/bin/python pa_site.py init "$trade_domain"
    ```
 
-   Initialization generates a private signing key in `~/trade-data/.env`, restricts accepted hosts to the chosen domain, and creates the `research_records` table in `~/trade-data/research.sqlite`. Repeating initialization preserves the key and existing records. The same-origin Vercel proxy works with the generated empty CORS origin list. Back up the private configuration and an SQLite-consistent copy of the database before migrating or replacing the account.
+   Initialization generates a private signing key in `~/trade-data/.env`, restricts accepted hosts to the chosen domain, and creates the `research_records` table in `~/trade-data/research.sqlite`. It runs one market collection if the configured snapshot is missing or malformed. It prints the result for each feed on that run. Repeating initialization preserves the key, existing records and a valid snapshot. The same-origin Vercel proxy works with the generated empty CORS origin list. Back up the private configuration and an SQLite-consistent copy of the database before migrating or replacing the account.
 
 3. Generate a PythonAnywhere API token in **Account → API Token**, then open a **fresh Bash console** so the `pa` CLI can authenticate. Set `trade_domain` again for your region. Check the Web page and `pa website get` for an existing site before allocating the free slot. Use the CLI for the ASGI app. [PythonAnywhere ASGI setup](https://help.pythonanywhere.com/pages/ASGICommandLine/)
 
@@ -59,14 +59,14 @@ git archive --format=zip --output=trade-backend.zip HEAD -- backend/app backend/
 
 ## Collect market observations
 
-Run one collection from Bash. This stores the observations database and atomically publishes `~/trade-data/market/latest.json` for the API.
+Run one collection from Bash. The launcher reads the same `MARKET_DATA_DIR` as the API, stores the observations database there and atomically publishes `latest.json`. The default location is `~/trade-data/market`.
 
 ```bash
 cd "$HOME/trade/backend"
-.venv/bin/python -m app.market_data --directory "$HOME/trade-data/market" collect
+.venv/bin/python pa_site.py collect
 ```
 
-Check each symbol's returned status. A missing or unreadable snapshot gives HTTP 503. A published snapshot can have a failed retrieval or an earlier observation for an individual feed. Its source date and last attempt show what is current. New free accounts require another manual run to refresh this file on the host. If five-minute collection is required, run the collector on a separate scheduled host and arrange delivery of its completed snapshot, or use the documented VPS deployment. The Vercel market tickers refresh independently.
+Check each symbol's returned status. The command exits with status 1 if any feed is empty or fails. A missing, unreadable or malformed snapshot gives HTTP 503. A published snapshot can have a failed retrieval or an earlier observation for an individual feed. Its source date and last attempt show what is current. New free accounts require another manual run to refresh this file on the host. If five-minute collection is required, run the collector on a separate scheduled host and arrange delivery of its completed snapshot, or use the documented VPS deployment. The Vercel market tickers refresh independently.
 
 ## Connect and verify
 
@@ -81,3 +81,14 @@ curl -fsS "https://$trade_domain/api/v1/market/collection"
 ```
 
 Vercel builds default to `https://vitrixlab.pythonanywhere.com`. For another backend, set `BACKEND_ORIGIN` to its HTTPS origin in the target environment and redeploy. Check `/api/v1/health`, `/api/v1/positions` and `/api/market/collection` through the Vercel preview before promoting it. The private endpoints require a signed researcher credential. [Frontend deployment](../vercel/deployment-report.md)
+
+## Enable Google sign-in and onboarding
+
+1. In Google Auth Platform, configure the app audience and create a **Web application** OAuth client. Choose an external audience for personal Gmail accounts. During testing, add each tester to the audience. Register the frontend under **Authorized JavaScript origins**, including the exact scheme and port for local development. Use `https://trade-coral-ten.vercel.app` for the production frontend. [Google web client setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
+2. In `~/trade-data/.env`, set `GOOGLE_CLIENT_ID` to the public web client ID and `AUTH_FRONTEND_ORIGIN=https://trade-coral-ten.vercel.app`. Google Identity Services supplies a signed ID token through its browser button. FastAPI verifies it using Google's public keys. This flow only needs the public client ID. [Google verification requirements](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)
+3. Install the updated web requirements, rerun `pa_site.py init` with the site hostname to create the account tables, reload the API, and deploy the matching frontend. For local development, set a file-backed SQLite `DATABASE_URL`, run `python -m app.db.accounts` from `backend/`, and set `AUTH_FRONTEND_ORIGIN` to the registered localhost origin (default `http://localhost:3000`). Browser requests use the existing same-origin Next.js proxy.
+4. Open `/login`, choose a Google account, and enter a display name and workspace name. Sign out and back in to verify that the same owned workspace is restored. A second Google account starts its own onboarding. The review demo at `/workspace` continues to use synthetic plans. Browser sessions expire after `ACCESS_TOKEN_EXPIRE_MINUTES` (default 30); signing out revokes the current session immediately.
+
+### Public and signed-in navigation
+
+Visitors can open Overview, Review demo, AI research and Sign in. A verified Google user can open Account. Completing onboarding also unlocks the Transaction plans and Portfolio briefs. Opening a protected URL while signed out resumes that page after login and setup. FastAPI verifies the browser session for protected page requests and continues to authorize researcher APIs separately. Workspace memberships determine which workspaces appear in Account.
