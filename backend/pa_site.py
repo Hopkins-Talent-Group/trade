@@ -6,7 +6,16 @@ import os
 from pathlib import Path
 import re
 import secrets
+import sys
 import tempfile
+
+
+def refresh_market(directory: Path) -> bool:
+    from app.market_data import collect
+
+    report = collect(directory=directory)
+    print(json.dumps(report, indent=2))
+    return all(row["status"] in ("saved", "unchanged") for row in report)
 
 
 def initialize(directory: Path, domain: str) -> None:
@@ -31,12 +40,22 @@ def initialize(directory: Path, domain: str) -> None:
                 pass
 
     from app.core.config import settings
+    from app.db.accounts import metadata as account_metadata
     from app.db.research import engine, research_records
+    from app.market_data import read_snapshot
 
     if domain not in settings.ALLOWED_HOSTS:
         raise SystemExit(f"Check ALLOWED_HOSTS in {config} before changing the site's hostname.")
     research_records.create(engine, checkfirst=True)
+    account_metadata.create_all(engine)
     print(f"API storage initialized in {directory} for {domain}")
+    try:
+        read_snapshot(settings.MARKET_DATA_DIR)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"Collecting market data for {settings.MARKET_DATA_DIR / 'latest.json'} ({exc})")
+        if not refresh_market(settings.MARKET_DATA_DIR):
+            print("Snapshot published with feed errors or empty results. "
+                  "Run pa_site.py collect to retry.", file=sys.stderr)
 
 
 def main() -> None:
@@ -44,6 +63,7 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init").add_argument("domain")
     commands.add_parser("serve")
+    commands.add_parser("collect", help="Refresh the market snapshot in the configured API directory")
     args = parser.parse_args()
 
     os.umask(0o077)
@@ -51,13 +71,17 @@ def main() -> None:
     if args.command == "init":
         directory.mkdir(mode=0o700, exist_ok=True)
     elif not (directory / ".env").is_file():
-        parser.error("Run init with your PythonAnywhere hostname before starting the API.")
+        parser.error("Run init with your PythonAnywhere hostname first.")
     os.chdir(directory)  # The shared Settings class reads .env from the working directory.
     os.environ["ENVIRONMENT"] = "production"
     os.environ["DEBUG"] = "false"
     if args.command == "init":
         initialize(directory, args.domain)
         return
+    if args.command == "collect":
+        from app.core.config import settings
+
+        raise SystemExit(0 if refresh_market(settings.MARKET_DATA_DIR) else 1)
 
     socket = os.environ.get("DOMAIN_SOCKET")
     if not socket:

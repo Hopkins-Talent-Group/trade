@@ -1,6 +1,7 @@
 """Start the real API with a collector snapshot in a disposable directory."""
 
 import io
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -25,7 +26,17 @@ def main():
             result = market_data.collect(["XAUUSD"], directory)
         if result[0]["status"] != "saved":
             raise RuntimeError(f"Failed to publish the synthetic gold observation: {result}")
-        uvicorn.run("app.main:app", host="127.0.0.1", port=18000)
+        from app.db.accounts import metadata, engine
+        metadata.create_all(engine)
+        if "TRADE_E2E_PUBLIC_JWK" in os.environ:
+            from app.api.v1.endpoints.account import google_keys, settings
+
+            keys = {"keys": [json.loads(os.environ["TRADE_E2E_PUBLIC_JWK"])]}
+            with (patch.object(settings, "GOOGLE_CLIENT_ID", "test-web-client"),
+                  patch.object(google_keys, "fetch_data", return_value=keys)):
+                uvicorn.run("app.main:app", host="127.0.0.1", port=18000)
+        else:
+            uvicorn.run("app.main:app", host="127.0.0.1", port=18000)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    account,
     health,
     market,
     transactions,
@@ -13,6 +14,7 @@ from app.api.v1.endpoints import (
 )
 
 api_router = APIRouter()
+api_router.include_router(account.router, tags=["account"])
 
 api_router.include_router(health.router, tags=["health"])
 api_router.include_router(market.router, tags=["market"])
