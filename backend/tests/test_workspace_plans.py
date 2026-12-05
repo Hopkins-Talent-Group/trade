@@ -645,6 +645,49 @@ class WorkspacePlansTests(unittest.TestCase):
         )
         self.assertEqual(retry.status_code, 409, retry.text)
 
+    def test_archived_decision_key_cannot_replay_a_replacement(self):
+        original = {"outcome": "approved", "reason": "Evidence verified"}
+        returning_reviewer = self._as("user-reviewer")
+        with self.Session.begin() as db:
+            db.execute(insert(members).values(
+                workspace_id="ws-alpha", user_id="user-invitee",
+                role="reviewer", status="active",
+            ))
+        other_reviewer = self._as("user-invitee")
+        cases = (
+            ("reviewer", other_reviewer, original),
+            ("outcome", returning_reviewer, {**original, "outcome": "rejected"}),
+            ("reason", returning_reviewer, {**original, "reason": "New review"}),
+            ("retired key", returning_reviewer, original),
+        )
+        for field, client, replacement in cases:
+            with self.subTest(changed=field):
+                plan = self._post(
+                    self.client, "/api/v1/workspaces/ws-alpha/plans",
+                    json={"summary": "Review", "evidence_edition_ids": ["ed-1"]},
+                )
+                self.assertEqual(plan.status_code, 201, plan.text)
+                plan_id = plan.json()["plan_id"]
+                path = f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions"
+                key = f"archived-{field}"
+                # Older migrations kept the plan reference. A newly archived
+                # decision has a reserved key with no active result.
+                with self.Session.begin() as db:
+                    db.execute(insert(idempotency_keys).values(
+                        workspace_id="ws-alpha", actor_id="user-reviewer",
+                        operation="decide_plan", client_key=key,
+                        request_hash=_request_hash(original), target_plan_id=plan_id,
+                        result_ref=None if field == "retired key" else plan_id,
+                    ))
+                headers = {"Idempotency-Key": key}
+                absent = self._post(returning_reviewer, path, json=original, headers=headers)
+                self.assertEqual(absent.status_code, 409, absent.text)
+
+                recorded = self._post(client, path, json=replacement)
+                self.assertEqual(recorded.status_code, 200, recorded.text)
+                retry = self._post(returning_reviewer, path, json=original, headers=headers)
+                self.assertEqual(retry.status_code, 409, retry.text)
+
     # ---------------------------------------------------------------- invite
 
     def test_invite_owner(self):

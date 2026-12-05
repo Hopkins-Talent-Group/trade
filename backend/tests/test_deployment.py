@@ -206,6 +206,11 @@ class DeploymentTests(unittest.TestCase):
                         " 'ws1', 'u-reviewer', 'decide_plan', 'key-1', '" + request_hash + "',"
                         " 'plan-1', '2026-12-04 12:00:00')"
                     ))
+                conn.execute(text(
+                    "INSERT INTO idempotency_keys VALUES ("
+                    " 'ws1', 'u-gone', 'decide_plan', 'key-2', :hash,"
+                    " 'plan-2', '2026-12-04 12:00:00')"
+                ), {"hash": "c" * 64})
 
             migrate_plans(engine)
             migrate_plans(engine)  # Repeated initialization stays safe.
@@ -266,8 +271,9 @@ class DeploymentTests(unittest.TestCase):
                 )).scalar()
                 self.assertEqual(quarantined, "Historical reason")
                 self.assertEqual(conn.execute(text(
-                    "SELECT COUNT(*) FROM idempotency_keys"
-                )).scalar(), 1)
+                    "SELECT client_key, result_ref, target_plan_id"
+                    " FROM idempotency_keys ORDER BY client_key"
+                )).all(), [("key-1", "plan-1", None), ("key-2", None, "plan-2")])
 
             session = sessionmaker(engine)
             with session() as db:

@@ -127,6 +127,13 @@ def _quarantine_invalid_decisions(conn) -> None:
         "  decided_at, CURRENT_TIMESTAMP"
         f" FROM plan_decisions WHERE {invalid}"
     )
+    # Keep each key reserved, even if the same reviewer later records an
+    # identical decision under a new key for this plan.
+    conn.exec_driver_sql(
+        "UPDATE idempotency_keys SET target_plan_id = result_ref, result_ref = NULL"
+        " WHERE operation = 'decide_plan' AND (workspace_id, actor_id, result_ref) IN ("
+        f" SELECT workspace_id, reviewer_id, plan_id FROM plan_decisions WHERE {invalid})"
+    )
     conn.exec_driver_sql(f"DELETE FROM plan_decisions WHERE {invalid}")
 
 

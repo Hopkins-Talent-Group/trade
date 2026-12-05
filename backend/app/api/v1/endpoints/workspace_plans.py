@@ -237,6 +237,11 @@ def _check_idempotency(
     ).one_or_none()
     if row is None:
         return None
+    if row.result_ref is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "The result saved for this request is no longer active.",
+        )
     if row.request_hash != _request_hash(payload):
         legacy_match = (
             legacy_payload is not None
@@ -799,6 +804,7 @@ def decide_plan(
         )
 
     payload = {**body.model_dump(), "plan_id": plan_id}
+    cached = None
     if idempotency_key:
         cached = _check_idempotency(
             db, workspace_id, member["user_id"], "decide_plan",
@@ -807,28 +813,31 @@ def decide_plan(
             legacy_payload=body.model_dump(),
             target_id=plan_id,
         )
-        if cached is not None:
-            existing = db.execute(
-                select(plan_decisions).where(
-                    plan_decisions.c.plan_id == cached,
-                    plan_decisions.c.workspace_id == workspace_id,
-                )
-            ).one_or_none()
-            if existing:
-                return DecisionResponse(
-                    plan_id=existing.plan_id,
-                    outcome=existing.outcome,
-                    reason=existing.reason,
-                    decided_at=existing.decided_at,
-                    reviewer_id=existing.reviewer_id,
-                )
-
     existing = db.execute(
         select(plan_decisions).where(
             plan_decisions.c.workspace_id == workspace_id,
             plan_decisions.c.plan_id == plan_id,
         )
     ).one_or_none()
+    if cached is not None:
+        if (
+            cached != plan_id
+            or existing is None
+            or existing.reviewer_id != member["user_id"]
+            or existing.outcome != body.outcome
+            or existing.reason != body.reason
+        ):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "The original decision is no longer active for this plan.",
+            )
+        return DecisionResponse(
+            plan_id=existing.plan_id,
+            outcome=existing.outcome,
+            reason=existing.reason,
+            decided_at=existing.decided_at,
+            reviewer_id=existing.reviewer_id,
+        )
     if existing is not None:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
