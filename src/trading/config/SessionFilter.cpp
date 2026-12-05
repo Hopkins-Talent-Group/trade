@@ -1,38 +1,33 @@
 #include "trading/config/SessionFilter.hpp"
 
-#include <ctime>
-
 namespace trading::config {
+using namespace std::chrono;
 
-TradingSession sessionFilter(
-    const AssetSpec& spec,
-    std::chrono::system_clock::time_point now) {
+static local_seconds newYorkTime(system_clock::time_point now) {
+    static const auto* eastern = locate_zone("America/New_York");
+    return eastern->to_local(floor<seconds>(now));
+}
 
-    TradingSession result{};
-    result.sessionName = spec.session;
+sys_days futuresSessionDate(system_clock::time_point now) {
+    const auto local = newYorkTime(now);
+    const auto date = floor<days>(local);
+    return sys_days{date.time_since_epoch()} + days{local - date >= hours{18}};
+}
 
-    const std::time_t nowTime = std::chrono::system_clock::to_time_t(now);
-    const std::tm* nowUtc = std::gmtime(&nowTime);
-    const int hour = nowUtc ? nowUtc->tm_hour : 0;
-
+TradingSession sessionFilter(const AssetSpec& spec, system_clock::time_point now) {
+    const auto local = newYorkTime(now);
+    const auto date = floor<days>(local);
+    const auto clock = local - date;
+    const weekday day{date};
+    bool open = false;
     if (spec.session == "us_regular") {
-        // MNQ: US regular session 09:30-16:00 ET (approx UTC-5 => 14:30-21:00 UTC)
-        if (hour >= 14 && hour < 21) {
-            result.isTradable = true;
-            result.reason = "MNQ US session open";
-        } else {
-            result.isTradable = false;
-            result.reason = "MNQ outside US session";
-        }
+        open = day != Saturday && day != Sunday &&
+               clock >= hours{9} + minutes{30} && clock < hours{16};
     } else if (spec.session == "twenty_four_hour" || spec.session == "overnight") {
-        // Gold: 24-hour / overnight focus - always tradable in scaffold
-        result.isTradable = true;
-        result.reason = "Gold 24-hour session";
-    } else {
-        result.isTradable = false;
-        result.reason = "Unknown session";
+        open = (clock < hours{17} && day != Sunday && day != Saturday) ||
+               (clock >= hours{18} && day != Friday && day != Saturday);
     }
-    return result;
+    return {open, spec.session, open ? "inside trading session" : "outside trading session"};
 }
 
 } // namespace trading::config

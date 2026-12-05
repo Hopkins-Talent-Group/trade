@@ -1,4 +1,5 @@
 #include "trading/strategy/Engine.hpp"
+#include <cmath>
 
 namespace trading::strategy {
 
@@ -34,19 +35,24 @@ bool Engine::aiGateAllows(const ai_filter::RegimeOutput& regime, SignalSide side
     return true;
 }
 
-std::optional<TradeSignal> Engine::evaluate(const MarketData& data) {
+std::optional<TradeSignal> Engine::evaluate(const MarketData& data, std::string* reason) {
     TradeSignal signal{};
+    const auto reject = [&](const std::string& message) {
+        if (reason) *reason = message;
+        return std::nullopt;
+    };
+    if (data.symbol != spec_.symbol || !std::isfinite(data.currentPrice) || data.currentPrice <= 0 ||
+        !std::isfinite(data.vwap) || data.vwap <= 0 ||
+        !std::isfinite(spec_.tickSize) || spec_.tickSize <= 0) return reject("invalid instrument or price");
 
     // C3 risk pre-check (deterministic, no AI).
     const auto lossCheck = risk_.checkDailyLoss();
     if (!lossCheck.pass) {
-        signal.reason = "vetoed: " + lossCheck.reason;
-        return std::nullopt;
+        return reject(lossCheck.reason);
     }
     const auto countCheck = risk_.checkTradeCount();
     if (!countCheck.pass) {
-        signal.reason = "vetoed: " + countCheck.reason;
-        return std::nullopt;
+        return reject(countCheck.reason);
     }
 
     // C2 AI gate (data-only).
@@ -62,19 +68,18 @@ std::optional<TradeSignal> Engine::evaluate(const MarketData& data) {
     }
 
     if (side == SignalSide::None) {
-        signal.reason = "no directional bias vs VWAP";
-        return std::nullopt;
+        return reject("close equals session VWAP");
     }
 
     if (!aiGateAllows(regime, side)) {
-        signal.reason = "vetoed: AI gate (regime=" + regimeToString(regime.regime)
+        return reject("AI gate (regime=" + regimeToString(regime.regime)
             + ", bias=" + biasToString(regime.bias)
-            + ", risk=" + riskLevelToString(regime.riskLevel) + ")";
-        return std::nullopt;
+            + ", risk=" + riskLevelToString(regime.riskLevel) + ")");
     }
 
     const double entry = data.currentPrice;
-    const double dist = stopDistance(entry);
+    const double stopTicks = std::ceil(stopDistance(entry) / spec_.tickSize);
+    const double dist = stopTicks * spec_.tickSize;
     double stop = 0.0;
     double target = 0.0;
     if (side == SignalSide::Long) {
@@ -84,12 +89,13 @@ std::optional<TradeSignal> Engine::evaluate(const MarketData& data) {
         stop = entry + dist;
         target = entry - (2.0 * dist);
     }
+    if (stop <= 0 || target <= 0) return reject("invalid bracket price");
 
     // Position sizing via risk manager (exact contracts per asset).
-    const auto size = risk_.sizePosition(spec_, 100000.0, 1000.0);
+    const auto size = risk_.sizePosition(spec_, data.accountEquityUSD, data.riskPerTradeUSD,
+                                         stopTicks, data.costsPerContractUSD);
     if (!size.ok) {
-        signal.reason = "vetoed: " + size.reason;
-        return std::nullopt;
+        return reject(size.reason);
     }
 
     signal.side = side;
@@ -97,7 +103,7 @@ std::optional<TradeSignal> Engine::evaluate(const MarketData& data) {
     signal.stop = stop;
     signal.target = target;
     signal.contracts = size.contracts;
-    signal.reason = "signal approved";
+    signal.reason = side == SignalSide::Long ? "Close above session VWAP" : "Close below session VWAP";
     return signal;
 }
 
