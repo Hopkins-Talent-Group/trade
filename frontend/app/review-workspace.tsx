@@ -67,6 +67,7 @@ function Masthead({ current }: { current: string }) {
               {section}
             </Link>
           ))}
+          <Link href="/login" className="nav-signin">Sign in</Link>
         </nav>
       </div>
     </header>
