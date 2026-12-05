@@ -9,7 +9,8 @@ import { notifyAccessChange } from "../session-refresh";
 
 type Workspace = { workspace_id: string; name: string; role: string };
 type Account = { email: string; display_name: string | null; workspaces: Workspace[] };
-type View = { kind: "loading" | "guest" | "unavailable" } | { kind: "member"; account: Account };
+type View = { kind: "loading" | "unavailable" } | { kind: "guest"; google: boolean; testAdmin: boolean }
+  | { kind: "member"; account: Account };
 
 export function AccountPanel({ page, next }: { page: "login" | "account"; next: string }) {
   const [view, setView] = useState<View>({ kind: "loading" });
@@ -25,8 +26,16 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
         const response = await fetch("/api/v1/auth/session", { cache: "no-store", signal: controller.signal });
         if (controller.signal.aborted) return;
         if (response.status === 401) {
-          if (page === "account") window.location.replace(withDestination("/login", next));
-          else setView({ kind: "guest" });
+          if (page === "account") {
+            window.location.replace(withDestination("/login", next));
+            return;
+          }
+          const methods = await fetch("/api/v1/auth/methods", { cache: "no-store", signal: controller.signal });
+          // Older API deployments offer only the Google flow.
+          if (!methods.ok && methods.status !== 404) throw new Error();
+          const options = methods.ok ? await methods.json() : { google: true };
+          if (!controller.signal.aborted) setView({ kind: "guest", google: options.google === true,
+            testAdmin: options.test_admin === true });
           return;
         }
         if (!response.ok) throw new Error();
@@ -73,6 +82,12 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
   }, [page, next]);
   const signIn = useCallback((credential: string) => submit("google", { credential }), [submit]);
 
+  function signInTestAdmin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    void submit("test-admin", { username: data.get("username"), password: data.get("password") });
+  }
+
   function complete(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -90,13 +105,22 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
       <button className="quiet-link" onClick={() => window.location.reload()}>Retry</button>
     </div>}
     {view.kind === "guest" && <>
-      <p className="intro">Use your Gmail or Google Workspace account to create a research workspace or return to one you own.</p>
+      {view.testAdmin && <form className="account-card account-form" onSubmit={signInTestAdmin} aria-label="Local test account">
+        <h2>Local test account</h2>
+        <label htmlFor="test-username">Username</label>
+        <input id="test-username" name="username" autoComplete="username" required />
+        <label htmlFor="test-password">Password</label>
+        <input id="test-password" name="password" type="password" autoComplete="current-password" required />
+        <button className="primary-action" disabled={busy}>Sign in to test workspace</button>
+      </form>}
+      {view.google && <><p className="intro">Use your Gmail or Google Workspace account to create a research workspace or return to one you own.</p>
       <section className="account-card" aria-label="Google sign-in">
         <h2>Continue with Google</h2>
         <p>Choose your Google account. On your first visit, you’ll name your workspace.</p>
         <GoogleSignIn key={attempt} onCredential={signIn} />
-        {busy && <p role="status">Signing you in…</p>}
-      </section>
+      </section></>}
+      {!view.google && !view.testAdmin && <p className="intro">Sign-in is not configured for this site yet.</p>}
+      {busy && <p role="status">Signing you in…</p>}
     </>}
     {account && <>
       <p className="intro">Signed in as <strong>{account.email}</strong></p>

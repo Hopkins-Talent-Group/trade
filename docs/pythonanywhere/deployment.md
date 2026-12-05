@@ -92,3 +92,7 @@ Vercel builds default to `https://vitrixlab.pythonanywhere.com`. For another bac
 ### Public and signed-in navigation
 
 Visitors can open Overview, Review demo, AI research and Sign in. A verified Google user can open Account. Completing onboarding also unlocks the Transaction plans and Portfolio briefs. Opening a protected URL while signed out resumes that page after login and setup. FastAPI verifies the browser session for protected page requests and continues to authorize researcher APIs separately. Workspace memberships determine which workspaces appear in Account.
+
+### Local test account
+
+For a local preview, start the API on loopback with `ENVIRONMENT=development`, `LOCAL_TEST_ADMIN_PASSWORD=admin`, and `AUTH_FRONTEND_ORIGIN` set to the local frontend origin. Open `/login` and enter `admin` for both username and password. The first sign-in creates the **Admin test workspace** and its owner membership. Subsequent sign-ins reuse that workspace. Unset the password and restart the API to disable the local login and its sessions. Hosted deployments use Google sign-in.

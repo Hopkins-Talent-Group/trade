@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import List
 from urllib.parse import urlsplit
 
-from pydantic import model_validator
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings
 
 from app.market_data import DEFAULT_DIR
@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     GOOGLE_CLIENT_ID: str = ""
+    LOCAL_TEST_ADMIN_PASSWORD: SecretStr | None = None
     AUTH_FRONTEND_ORIGIN: str = "http://localhost:3000"
     ALLOWED_HOSTS: List[str] = ["*"]
     CORS_ORIGINS: List[str] = ["http://localhost:3000"]

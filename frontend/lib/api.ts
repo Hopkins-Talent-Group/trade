@@ -50,6 +50,41 @@ export const transactionPlans = {
     }),
 };
 
+export const workspacePlans = {
+  invite: (workspaceId: string, body: unknown) =>
+    apiRequest(`/v1/workspaces/${encodeURIComponent(workspaceId)}/invitations`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  list: (workspaceId: string, params?: Record<string, string>) => {
+    const search = params ? `?${new URLSearchParams(params)}` : "";
+    return apiRequest(
+      `/v1/workspaces/${encodeURIComponent(workspaceId)}/plans${search}`
+    );
+  },
+  create: (workspaceId: string, body: unknown) =>
+    apiRequest(`/v1/workspaces/${encodeURIComponent(workspaceId)}/plans`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  get: (workspaceId: string, planId: string) =>
+    apiRequest(
+      `/v1/workspaces/${encodeURIComponent(workspaceId)}/plans/${encodeURIComponent(
+        planId
+      )}`
+    ),
+  decide: (workspaceId: string, planId: string, body: unknown) =>
+    apiRequest(
+      `/v1/workspaces/${encodeURIComponent(workspaceId)}/plans/${encodeURIComponent(
+        planId
+      )}/decisions`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      }
+    ),
+};
+
 export const aiResearch = {
   memo: (body: unknown) =>
     apiRequest(`/v1/ai/research`, {

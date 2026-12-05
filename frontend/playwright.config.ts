@@ -21,6 +21,7 @@ export default defineConfig({
       env: {
         PYTHONPATH: [path.resolve(__dirname, "../backend"), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter),
         AUTH_FRONTEND_ORIGIN: frontend,
+        LOCAL_TEST_ADMIN_PASSWORD: "admin",
         TRADE_E2E_PUBLIC_JWK: JSON.stringify({ ...publicKey, kid: "local-fixture", alg: "RS256", use: "sig" }),
       },
       url: backend + "/api/v1/health",

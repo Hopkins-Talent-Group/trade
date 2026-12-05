@@ -4,12 +4,13 @@ import hashlib
 import secrets
 import time
 from typing import Annotated
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from jwt.exceptions import PyJWKClientConnectionError, PyJWTError
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, SecretStr, StringConstraints
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -25,10 +26,18 @@ LEGACY_SESSION = "trade_session"
 CHALLENGE = "trade_google_challenge"
 COOKIE_PATH = "/api/v1/auth"
 CHALLENGE_SECONDS = 600
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+# Verified Google subjects are nonempty. The empty subject belongs only to the local fixture.
+TEST_ADMIN_SUBJECT = ""
 
 
 class GoogleCredential(BaseModel):
     credential: Annotated[str, StringConstraints(min_length=1, max_length=16384)]
+
+
+class TestAdminCredentials(BaseModel):
+    username: str
+    password: SecretStr
 
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
@@ -48,6 +57,19 @@ def from_frontend(request: Request):
         raise HTTPException(403, "Open this page from the configured frontend.")
 
 
+def test_admin_available(request: Request) -> bool:
+    return bool(settings.ENVIRONMENT == "development" and settings.LOCAL_TEST_ADMIN_PASSWORD
+                and settings.LOCAL_TEST_ADMIN_PASSWORD.get_secret_value()
+                and urlsplit(settings.AUTH_FRONTEND_ORIGIN).hostname in LOOPBACK_HOSTS
+                and request.url.hostname in LOOPBACK_HOSTS
+                and request.client and request.client.host in LOOPBACK_HOSTS)
+
+
+@router.get("/methods")
+def login_methods(request: Request):
+    return {"google": bool(settings.GOOGLE_CLIENT_ID), "test_admin": test_admin_available(request)}
+
+
 def set_cookie(response: Response, name: str, value: str, seconds: int):
     response.set_cookie(name, value, max_age=seconds, path="/" if name == SESSION else COOKIE_PATH, httponly=True,
                         secure=settings.ENVIRONMENT == "production", samesite="lax")
@@ -65,8 +87,11 @@ def account_view(db: Session, user_id: str):
 def active_session(request: Request, db: Session):
     key = request.cookies.get(SESSION) or request.cookies.get(LEGACY_SESSION)
     if key:
-        row = db.execute(select(sessions.c.user_id, sessions.c.expires).where(
-            sessions.c.digest == digest(key), sessions.c.expires > int(time.time()))).one_or_none()
+        query = select(sessions.c.user_id, sessions.c.expires).where(
+            sessions.c.digest == digest(key), sessions.c.expires > int(time.time()))
+        if not test_admin_available(request):
+            query = query.join(users).where(users.c.google_subject != TEST_ADMIN_SUBJECT)
+        row = db.execute(query).one_or_none()
         if row:
             return row
     raise HTTPException(401, "Sign in to continue.")
@@ -120,8 +145,8 @@ def verify_google(credential: str):
 
 def resolve_identity(db: Session, subject: str, email: str):
     # Serialize repeat logins by subject. A savepoint also covers concurrent first sign-ins.
-    lookup = select(users.c.user_id).where(users.c.google_subject == subject)
-    user_id = db.scalar(lookup)
+    same_subject = users.c.google_subject == subject
+    user_id = db.scalar(update(users).where(same_subject).values(email=email).returning(users.c.user_id))
     if user_id is None:
         try:
             with db.begin_nested():
@@ -129,9 +154,22 @@ def resolve_identity(db: Session, subject: str, email: str):
                 db.execute(insert(users).values(user_id=user_id, google_subject=subject, email=email))
             return user_id
         except IntegrityError:
-            user_id = db.execute(lookup).scalar_one()
-    db.execute(update(users).where(users.c.user_id == user_id).values(email=email))
+            user_id = db.execute(select(users.c.user_id).where(same_subject)).scalar_one()
+            db.execute(update(users).where(users.c.user_id == user_id).values(email=email))
     return user_id
+
+
+def start_browser_session(db: Session, user_id: str, request: Request, response: Response):
+    key = secrets.token_urlsafe(32)
+    now = int(time.time())
+    duration = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+    db.execute(delete(sessions).where((sessions.c.expires <= now) |
+               sessions.c.digest.in_(browser_session_digests(request))))
+    db.execute(insert(sessions).values(digest=digest(key), user_id=user_id, expires=now + duration))
+    set_cookie(response, SESSION, key, duration)
+    response.delete_cookie(LEGACY_SESSION, path=COOKIE_PATH)
+    response.delete_cookie(CHALLENGE, path=COOKIE_PATH)
+    return account_view(db, user_id)
 
 
 @router.post("/google", dependencies=[Depends(from_frontend)])
@@ -140,37 +178,44 @@ def google_login(body: GoogleCredential, request: Request, response: Response, d
     if not challenge_key:
         raise HTTPException(401, "Restart Google sign-in.")
     claims = verify_google(body.credential)
-    key = secrets.token_urlsafe(32)
     now = int(time.time())
-    duration = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
     with db.begin():
         consumed = db.execute(delete(challenges).where(challenges.c.digest == digest(challenge_key),
                               challenges.c.nonce == claims["nonce"], challenges.c.expires > now))
         if consumed.rowcount != 1:
             raise HTTPException(401, "Google sign-in expired. Try again.")
         user_id = resolve_identity(db, claims["sub"], claims["email"])
-        db.execute(delete(sessions).where((sessions.c.expires <= now) |
-                   sessions.c.digest.in_(browser_session_digests(request))))
-        db.execute(insert(sessions).values(digest=digest(key), user_id=user_id, expires=now + duration))
-        account = account_view(db, user_id)
-    set_cookie(response, SESSION, key, duration)
-    response.delete_cookie(LEGACY_SESSION, path=COOKIE_PATH)
-    response.delete_cookie(CHALLENGE, path=COOKIE_PATH)
-    return account
+        return start_browser_session(db, user_id, request, response)
+
+
+def first_workspace(db: Session, user_id: str, display_name: str, workspace_name: str):
+    # Claim first-time setup across retries and simultaneous logins.
+    first = db.execute(update(users).where(users.c.user_id == user_id, users.c.display_name.is_(None))
+                       .values(display_name=display_name))
+    if first.rowcount == 1:
+        workspace_id = str(uuid4())
+        db.execute(insert(workspaces).values(workspace_id=workspace_id, name=workspace_name))
+        db.execute(insert(members).values(workspace_id=workspace_id, user_id=user_id, role="owner", status="active"))
+
+
+@router.post("/test-admin", dependencies=[Depends(from_frontend)], include_in_schema=False)
+def test_admin_login(body: TestAdminCredentials, request: Request, response: Response, db: Session = Depends(get_db)):
+    if not test_admin_available(request):
+        raise HTTPException(404, "Sign-in method unavailable.")
+    password = settings.LOCAL_TEST_ADMIN_PASSWORD.get_secret_value()
+    if body.username != "admin" or not secrets.compare_digest(body.password.get_secret_value().encode(), password.encode()):
+        raise HTTPException(401, "Incorrect username or password.")
+    with db.begin():
+        user_id = resolve_identity(db, TEST_ADMIN_SUBJECT, "admin@example.test")
+        first_workspace(db, user_id, "Test Admin", "Admin test workspace")
+        return start_browser_session(db, user_id, request, response)
 
 
 @router.post("/onboarding", dependencies=[Depends(from_frontend)])
 def onboard(body: Onboarding, request: Request, db: Session = Depends(get_db)):
     with db.begin():
-        # A single conditional update claims first-time setup across retries and simultaneous tabs.
         user_id = active_session(request, db).user_id
-        first = db.execute(update(users).where(users.c.user_id == user_id, users.c.display_name.is_(None))
-                           .values(display_name=body.display_name))
-        if first.rowcount == 1:
-            workspace_id = str(uuid4())
-            db.execute(insert(workspaces).values(workspace_id=workspace_id, name=body.workspace_name))
-            db.execute(insert(members).values(workspace_id=workspace_id, user_id=user_id,
-                                              role="owner", status="active"))
+        first_workspace(db, user_id, body.display_name, body.workspace_name)
         return account_view(db, user_id)
 
 
