@@ -20,7 +20,7 @@ from app.db.accounts import challenges, members, sessions, users, workspaces
 from app.db.session import get_db
 
 router = APIRouter(prefix="/auth")
-google_keys = jwt.PyJWKClient("https://www.googleapis.com/oauth2/v3/certs", timeout=5)
+google_keys = jwt.PyJWKClient("https://www.googleapis.com/oauth2/v3/certs", timeout=15)
 SESSION = "trade_web_session"
 LEGACY_SESSION = "trade_session"
 CHALLENGE = "trade_google_challenge"
