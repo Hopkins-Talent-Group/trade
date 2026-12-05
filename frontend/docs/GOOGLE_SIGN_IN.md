@@ -4,7 +4,7 @@ The `/login` route and Google sign-in UI are already integrated with the account
 
 ## Configuration
 
-Set these variables in the backend deployment environment. The Google OAuth Web Client ID must match the client configured in Google Cloud Console.
+Set these variables in the backend deployment environment. The Google OAuth Web Client ID must match the client configured in Google Cloud Console. If you downloaded the OAuth credentials JSON, open the **Web application** client file and copy its `client_id` value into `GOOGLE_CLIENT_ID`. Do not upload or commit the JSON file. This ID-token sign-in flow does not need the JSON's `client_secret`, and no Google API key is required.
 
 ### Development
 
