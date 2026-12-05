@@ -69,3 +69,28 @@ test("private deep links require a session and public responses omit private bri
   expect((await request.get("/research")).status()).toBe(200);
   expect((await request.get("/workspace")).status()).toBe(200);
 });
+
+test("the local admin logs in without Google and returns to the same owned workspace", async ({ page }) => {
+  await page.goto("/approvals");
+  const form = page.getByRole("form", { name: "Local test account" });
+  const login = form.getByRole("button", { name: "Sign in to test workspace" });
+  await form.getByLabel("Username").fill("admin");
+  await form.getByLabel("Password").fill("wrong");
+  await login.click();
+  await expect(page.getByText("Incorrect username or password.")).toBeVisible();
+  await form.getByLabel("Password").fill("admin");
+  await login.click();
+  await expect(page).toHaveURL(/\/approvals$/);
+  await page.getByRole("link", { name: "Account", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Welcome, Test Admin" })).toBeVisible();
+  const session = await (await page.request.get("/api/v1/auth/session")).json();
+  expect(session.workspaces).toEqual([{ workspace_id: expect.any(String), name: "Admin test workspace", role: "owner" }]);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(login).toBeVisible();
+  expect((await page.request.get("/api/v1/auth/session")).status()).toBe(401);
+  await form.getByLabel("Username").fill("admin");
+  await form.getByLabel("Password").fill("admin");
+  await login.click();
+  await expect(page.getByText("Admin test workspace", { exact: true })).toBeVisible();
+  expect((await (await page.request.get("/api/v1/auth/session")).json()).workspaces).toEqual(session.workspaces);
+});

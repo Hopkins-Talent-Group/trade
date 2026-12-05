@@ -8,6 +8,7 @@ from unittest.mock import patch
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import create_engine, update
 from sqlalchemy.orm import sessionmaker
 
@@ -136,3 +137,29 @@ class AccountTests(unittest.TestCase):
             self.assertEqual(self.client.post("/api/v1/auth/" + route, headers={"Origin": "https://other.example"}).status_code, 403)
         with patch.object(settings, "GOOGLE_CLIENT_ID", ""):
             self.assertEqual(self.client.post("/api/v1/auth/google/challenge").status_code, 503)
+
+    def test_local_admin_requires_opt_in_loopback_and_development_for_login_and_session(self):
+        async def loopback(scope, receive, send):
+            await app({**scope, "client": ("127.0.0.1", 12345)}, receive, send)
+
+        origin = "http://localhost:3000"
+        credentials = {"username": "admin", "password": "admin"}
+        with (TestClient(loopback, base_url=origin, headers={"Origin": origin}) as client,
+              patch.object(settings, "AUTH_FRONTEND_ORIGIN", origin),
+              patch.object(settings, "ENVIRONMENT", "development"),
+              patch.object(settings, "LOCAL_TEST_ADMIN_PASSWORD", None)):
+            path = "/api/v1/auth/test-admin"
+            self.assertFalse(client.get("/api/v1/auth/methods").json()["test_admin"])
+            self.assertEqual(client.post(path, json=credentials).status_code, 404)
+            with patch.object(settings, "LOCAL_TEST_ADMIN_PASSWORD", SecretStr("admin")):
+                self.assertTrue(client.get("/api/v1/auth/methods").json()["test_admin"])
+                self.assertEqual(client.post(path, headers={"Origin": "https://example.com"}, json=credentials).status_code, 403)
+                self.assertEqual(client.post(path, json=credentials).status_code, 200)
+                self.assertEqual(client.get("/api/v1/positions").status_code, 401)
+                for key, value in [("ENVIRONMENT", "production"), ("AUTH_FRONTEND_ORIGIN", "https://example.com")]:
+                    with patch.object(settings, key, value):
+                        self.assertFalse(client.get("/api/v1/auth/methods").json()["test_admin"])
+                        self.assertEqual(client.post(path, headers={"Origin": settings.AUTH_FRONTEND_ORIGIN},
+                                                    json=credentials).status_code, 404)
+                        self.assertEqual(client.get("/api/v1/auth/session").status_code, 401)
+            self.assertEqual(client.get("/api/v1/auth/session").status_code, 401)
