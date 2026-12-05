@@ -458,3 +458,6 @@ h1 em {
   .auth-eyebrow { margin-top: 42px; }
   .auth-aside { min-height: 220px; gap: 42px; }
 }
+
+.nav-signin { padding: 7px 12px; border: 1px solid var(--line); border-radius: 4px; color: var(--green); }
+nav a.nav-signin:hover { border-color: var(--green); text-decoration: none; }
