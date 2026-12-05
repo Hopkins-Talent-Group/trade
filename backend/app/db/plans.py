@@ -11,6 +11,8 @@ initializer (``account_metadata.create_all``) creates them automatically once
 this module is imported.
 """
 
+import json
+
 from sqlalchemy import (
     CheckConstraint,
     Column,
@@ -48,6 +50,14 @@ evidence_editions = Table(
     Column("workspace_id", String(36), nullable=False, index=True),
     Column("created_by", String(36), nullable=False),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
+    Column("source", Text, nullable=False),
+    # Nullable for records migrated from schemas that never stored the time.
+    Column("observed_at", DateTime(timezone=True)),
+    Column("measures", Text, nullable=False),  # JSON-serialized list of [name, value] pairs
+    Column("href", Text),
+    # Original citation ID when this row is a placeholder for an unresolved
+    # legacy citation (edition_id is a global key, citations are per workspace).
+    Column("legacy_edition_id", String(36)),
     UniqueConstraint(
         "workspace_id", "edition_id",
         name="uq_evidence_edition_workspace_edition",

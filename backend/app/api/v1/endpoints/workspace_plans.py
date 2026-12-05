@@ -16,6 +16,7 @@ bearer-based endpoints are untouched.
 """
 
 import time
+import json
 from datetime import datetime, timezone
 from hashlib import sha256
 from typing import Annotated, Any, List, Optional
@@ -124,6 +125,16 @@ class EvidenceResponse(BaseModel):
     workspace_id: str
     created_by: str
     created_at: datetime
+    source: str
+    observed_at: Optional[datetime] = None
+    measures: List[List[str]]
+    href: Optional[str] = None
+
+
+class PlanEvidence(EvidenceResponse):
+    """An evidence edition a plan cites, readable within its workspace."""
+
+    legacy_edition_id: Optional[str] = None
 
 
 # ---------------------------------------------------------------- responses
@@ -151,6 +162,8 @@ class PlanResponse(BaseModel):
     summary: str
     submitted_by: str
     evidence_edition_ids: List[str]
+    evidence_editions: List[PlanEvidence] = []
+    decision: Optional[dict] = None
 
 
 class PlanDetail(BaseModel):
@@ -160,6 +173,7 @@ class PlanDetail(BaseModel):
     submitted_at: datetime
     status: str
     evidence_edition_ids: List[str]
+    evidence_editions: List[PlanEvidence] = []
     summary: str
     decision: Optional[dict] = None
 
@@ -184,6 +198,15 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _utc(value: Optional[datetime]) -> Optional[datetime]:
+    """SQLite drops the offset; reattach UTC so responses keep the instant."""
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 def _request_hash(payload: Any) -> str:
     return sha256(repr(payload).encode()).hexdigest()
 
@@ -195,10 +218,14 @@ def _check_idempotency(
     operation: str,
     client_key: str,
     payload: Any,
+    legacy_payload: Any = None,
+    target_id: Optional[str] = None,
 ) -> Optional[str]:
     """Return a cached result reference for an identical retry, else None.
 
     A reused key with different content (or a different target) raises 409.
+    ``legacy_payload`` is the hash format written by an older release; it is
+    accepted only when the recorded target matches ``target_id``.
     """
     row = db.execute(
         select(idempotency_keys).where(
@@ -210,11 +237,23 @@ def _check_idempotency(
     ).one_or_none()
     if row is None:
         return None
-    if row.request_hash != _request_hash(payload):
+    if row.result_ref is None:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "This idempotency key was used with different content or target.",
+            "The result saved for this request is no longer active.",
         )
+    if row.request_hash != _request_hash(payload):
+        legacy_match = (
+            legacy_payload is not None
+            and target_id is not None
+            and row.request_hash == _request_hash(legacy_payload)
+            and (row.target_plan_id or row.result_ref) == target_id
+        )
+        if not legacy_match:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "This idempotency key was used with different content or target.",
+            )
     return row.result_ref
 
 
@@ -469,23 +508,78 @@ def list_plans(
     ).all()
     has_next = len(page) > limit
     page = page[:limit]
-    plans = []
+    plan_ids = [r.plan_id for r in page]
+    decision_by_plan: dict[str, dict] = {}
+    if plan_ids:
+        for row in db.execute(
+            select(plan_decisions).where(
+                plan_decisions.c.workspace_id == workspace_id,
+                plan_decisions.c.plan_id.in_(plan_ids),
+            )
+        ).all():
+            decision_by_plan[row.plan_id] = {
+                "outcome": row.outcome,
+                "reason": row.reason,
+                "reviewer_id": row.reviewer_id,
+                "decided_at": _utc(row.decided_at).isoformat() if row.decided_at else None,
+            }
+
+    edition_links: list[tuple[str, str]] = []
     for r in page:
+        edition_links.extend(
+            (r.plan_id, row.edition_id)
+            for row in db.execute(
+                select(plan_evidence.c.edition_id).where(
+                    plan_evidence.c.workspace_id == workspace_id,
+                    plan_evidence.c.plan_id == r.plan_id,
+                )
+            ).all()
+        )
+    edition_by_plan: dict[str, list[PlanEvidence]] = {plan_id: [] for plan_id in plan_ids}
+    if edition_links:
+        edition_ids = [edition_id for _, edition_id in edition_links]
         edition_rows = db.execute(
-            select(plan_evidence.c.edition_id).where(
-                plan_evidence.c.workspace_id == workspace_id,
-                plan_evidence.c.plan_id == r.plan_id,
+            select(evidence_editions).where(
+                evidence_editions.c.workspace_id == workspace_id,
+                evidence_editions.c.edition_id.in_(edition_ids),
             )
         ).all()
+        editions_by_id = {
+            row.edition_id: PlanEvidence(
+                edition_id=row.edition_id,
+                workspace_id=row.workspace_id,
+                created_by=row.created_by,
+                created_at=row.created_at,
+                source=row.source,
+                observed_at=_utc(row.observed_at),
+                measures=json.loads(row.measures) if row.measures else [],
+                href=row.href,
+                legacy_edition_id=row.legacy_edition_id,
+            )
+            for row in edition_rows
+        }
+        for plan_id, edition_id in edition_links:
+            edition = editions_by_id.get(edition_id)
+            if edition is not None:
+                edition_by_plan.setdefault(plan_id, []).append(edition)
+
+    plans = []
+    for r in page:
+        editions = edition_by_plan.get(r.plan_id, [])
+        decision = decision_by_plan.get(r.plan_id)
         plans.append(
             PlanResponse(
                 plan_id=r.plan_id,
                 workspace_id=r.workspace_id,
-                status=r.status,
+                # Status is derived from the decision; the stored column can be
+                # stale in databases written by older schemas.
+                status="decided" if decision else "submitted",
                 submitted_at=r.submitted_at,
                 summary=r.summary,
                 submitted_by=r.submitted_by,
-                evidence_edition_ids=[row.edition_id for row in edition_rows],
+                evidence_edition_ids=[edition.edition_id for edition in editions],
+                evidence_editions=editions,
+                decision=decision,
             )
         )
     next_cursor = plans[-1].plan_id if has_next else None
@@ -512,8 +606,6 @@ def submit_plan(
             status.HTTP_403_FORBIDDEN,
             "Only an owner or analyst can submit a plan.",
         )
-
-    _validate_editions(db, workspace_id, body.evidence_edition_ids)
 
     idempotency_key = request.headers.get("Idempotency-Key")
     payload = body.model_dump()
@@ -546,6 +638,11 @@ def submit_plan(
                     submitted_by=existing.submitted_by,
                     evidence_edition_ids=[row.edition_id for row in edition_rows],
                 )
+
+    # A fresh submission must cite editions this workspace owns. A retry of a
+    # saved submission is answered above, before this check: its citation IDs
+    # may predate the current evidence IDs.
+    _validate_editions(db, workspace_id, body.evidence_edition_ids)
 
     plan_id = str(uuid4())
     now = _now()
@@ -619,6 +716,28 @@ def get_plan(
             plan_evidence.c.plan_id == plan_id,
         )
     ).all()
+    edition_ids = [row.edition_id for row in edition_rows]
+    editions: list[PlanEvidence] = []
+    if edition_ids:
+        for row in db.execute(
+            select(evidence_editions).where(
+                evidence_editions.c.workspace_id == workspace_id,
+                evidence_editions.c.edition_id.in_(edition_ids),
+            )
+        ).all():
+            editions.append(
+                PlanEvidence(
+                    edition_id=row.edition_id,
+                    workspace_id=row.workspace_id,
+                    created_by=row.created_by,
+                    created_at=row.created_at,
+                    source=row.source,
+                    observed_at=_utc(row.observed_at),
+                    measures=json.loads(row.measures) if row.measures else [],
+                    href=row.href,
+                    legacy_edition_id=row.legacy_edition_id,
+                )
+            )
 
     decision = db.execute(
         select(plan_decisions).where(
@@ -631,15 +750,16 @@ def get_plan(
         workspace_id=plan.workspace_id,
         submitted_by=plan.submitted_by,
         submitted_at=plan.submitted_at,
-        status="decided" if decision is not None else plan.status,
-        evidence_edition_ids=[row.edition_id for row in edition_rows],
+        status="decided" if decision is not None else "submitted",
+        evidence_edition_ids=edition_ids,
+        evidence_editions=editions,
         summary=plan.summary,
         decision=(
             {
                 "outcome": decision.outcome,
                 "reason": decision.reason,
                 "reviewer_id": decision.reviewer_id,
-                "decided_at": decision.decided_at,
+                "decided_at": _utc(decision.decided_at),
             }
             if decision
             else None
@@ -684,33 +804,40 @@ def decide_plan(
         )
 
     payload = {**body.model_dump(), "plan_id": plan_id}
+    cached = None
     if idempotency_key:
         cached = _check_idempotency(
             db, workspace_id, member["user_id"], "decide_plan",
             idempotency_key, payload,
+            # Releases before the plan ID was hashed stored body.model_dump().
+            legacy_payload=body.model_dump(),
+            target_id=plan_id,
         )
-        if cached is not None:
-            existing = db.execute(
-                select(plan_decisions).where(
-                    plan_decisions.c.plan_id == cached,
-                    plan_decisions.c.workspace_id == workspace_id,
-                )
-            ).one_or_none()
-            if existing:
-                return DecisionResponse(
-                    plan_id=existing.plan_id,
-                    outcome=existing.outcome,
-                    reason=existing.reason,
-                    decided_at=existing.decided_at,
-                    reviewer_id=existing.reviewer_id,
-                )
-
     existing = db.execute(
         select(plan_decisions).where(
             plan_decisions.c.workspace_id == workspace_id,
             plan_decisions.c.plan_id == plan_id,
         )
     ).one_or_none()
+    if cached is not None:
+        if (
+            cached != plan_id
+            or existing is None
+            or existing.reviewer_id != member["user_id"]
+            or existing.outcome != body.outcome
+            or existing.reason != body.reason
+        ):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "The original decision is no longer active for this plan.",
+            )
+        return DecisionResponse(
+            plan_id=existing.plan_id,
+            outcome=existing.outcome,
+            reason=existing.reason,
+            decided_at=existing.decided_at,
+            reviewer_id=existing.reviewer_id,
+        )
     if existing is not None:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -785,12 +912,20 @@ def create_evidence(
         )
     edition_id = str(uuid4())
     now = _now()
+    observed_at = body.observed_at
+    if observed_at.tzinfo is not None:
+        # SQLite cannot store a UTC offset; normalize to UTC so the instant is kept.
+        observed_at = observed_at.astimezone(timezone.utc).replace(tzinfo=None)
     db.execute(
         insert(evidence_editions).values(
             edition_id=edition_id,
             workspace_id=workspace_id,
             created_by=member["user_id"],
             created_at=now,
+            source=body.source,
+            observed_at=observed_at,
+            measures=json.dumps(body.measures),
+            href=body.href,
         )
     )
     db.commit()
@@ -799,4 +934,8 @@ def create_evidence(
         workspace_id=workspace_id,
         created_by=member["user_id"],
         created_at=now,
+        observed_at=_utc(observed_at),
+        source=body.source,
+        href=body.href,
+        measures=body.measures,
     )
