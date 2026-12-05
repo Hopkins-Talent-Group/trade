@@ -11,7 +11,7 @@ Set these variables in the backend deployment environment. The Google OAuth Web 
 ```dotenv
 GOOGLE_CLIENT_ID=your-google-oauth-web-client-id
 AUTH_FRONTEND_ORIGIN=http://localhost:3000
-CORS_ORIGINS=["http://localhost:3000","https://trade-coral-ten.vercel.app"]
+CORS_ORIGINS=["http://localhost:3000"]
 ```
 
 ### Production
@@ -19,17 +19,17 @@ CORS_ORIGINS=["http://localhost:3000","https://trade-coral-ten.vercel.app"]
 ```dotenv
 GOOGLE_CLIENT_ID=your-google-oauth-web-client-id
 AUTH_FRONTEND_ORIGIN=https://trade-coral-ten.vercel.app
-CORS_ORIGINS=["http://localhost:3000","https://trade-coral-ten.vercel.app"]
+CORS_ORIGINS=["https://trade-coral-ten.vercel.app"]
 ```
 
-`AUTH_FRONTEND_ORIGIN` is the canonical frontend origin for the environment being deployed. `CORS_ORIGINS` is the allowlist and can include both development and production origins. Replace the production URL if your deployed frontend uses a different domain. If you use a separate development deployment, add its exact origin to `CORS_ORIGINS` and to Google Cloud's authorized JavaScript origins.
+`AUTH_FRONTEND_ORIGIN` must be the exact canonical frontend origin for that deployment; the backend rejects sign-in requests from any other origin. Keep development and production environments separate: the development backend allows localhost, while production allows only the production frontend. If one backend intentionally serves multiple frontends, list each exact trusted origin in `CORS_ORIGINS`, but keep `AUTH_FRONTEND_ORIGIN` set to the single origin used for authentication. Never use wildcard origins with credentialed CORS.
 
 In Google Cloud Console:
 
 1. Create or select an OAuth 2.0 Client ID of type **Web application**.
 2. Add `http://localhost:3000` and your production frontend origin under **Authorized JavaScript origins**.
-3. Set the resulting client ID as `GOOGLE_CLIENT_ID` in the backend environment for both development and production. Separate OAuth clients per environment are also supported; use the matching ID in each environment.
-4. Do not put a Google client secret in frontend variables or commit it to the repository.
+3. Copy the JSON `client_id` into `GOOGLE_CLIENT_ID`. You may use separate Web application OAuth clients for development and production; configure each environment with its matching client ID.
+4. Do not put a Google client secret in frontend variables or commit the credentials JSON to the repository. This sign-in flow uses the public client ID only; it does not consume the JSON client secret or an API key.
 
 ## Existing sign-in flow
 
