@@ -80,7 +80,7 @@ export const workspacePlans = {
         planId
       )}`
     ),
-  decide: (workspaceId: string, planId: string, body: unknown) =>
+  decide: (workspaceId: string, planId: string, body: unknown, headers?: Record<string, string>) =>
     apiRequest(
       `/v1/workspaces/${encodeURIComponent(workspaceId)}/plans/${encodeURIComponent(
         planId
@@ -88,8 +88,16 @@ export const workspacePlans = {
       {
         method: "POST",
         body: JSON.stringify(body),
+        headers,
       }
     ),
+  evidence: {
+    create: (workspaceId: string, body: unknown) =>
+      apiRequest(`/v1/workspaces/${encodeURIComponent(workspaceId)}/evidence`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+  },
 };
 
 export const aiResearch = {

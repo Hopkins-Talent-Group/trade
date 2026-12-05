@@ -112,11 +112,26 @@ class DecisionCreate(BaseModel):
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
+class EvidenceCreate(BaseModel):
+    source: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    observed_at: datetime
+    measures: List[List[str]] = Field(default_factory=list)
+    href: Optional[str] = None
+
+
+class EvidenceResponse(BaseModel):
+    edition_id: str
+    workspace_id: str
+    created_by: str
+    created_at: datetime
+
+
 # ---------------------------------------------------------------- responses
 
 class InvitationResponse(BaseModel):
     invitation_id: str
     workspace_id: str
+    token: str
     invited_email: str
     role: str
 
@@ -133,6 +148,9 @@ class PlanResponse(BaseModel):
     workspace_id: str
     status: str
     submitted_at: datetime
+    summary: str
+    submitted_by: str
+    evidence_edition_ids: List[str]
 
 
 class PlanDetail(BaseModel):
@@ -304,6 +322,7 @@ def invite_member(
     return InvitationResponse(
         invitation_id=invitation_id,
         workspace_id=workspace_id,
+        token=token,
         invited_email=body.invited_email,
         role=body.role,
     )
@@ -405,6 +424,24 @@ def list_plans(
             transaction_plans.c.plan_id.in_(select(plan_decisions.c.plan_id))
         )
 
+    limit = max(1, min(limit, 100))
+    base = select(transaction_plans).where(
+        transaction_plans.c.workspace_id == workspace_id
+    )
+    if status == "pending":
+        base = base.where(
+            ~transaction_plans.c.plan_id.in_(select(plan_decisions.c.plan_id))
+        )
+    elif status == "decided":
+        base = base.where(
+            transaction_plans.c.plan_id.in_(select(plan_decisions.c.plan_id))
+        )
+
+    # Total counts all plans matching workspace + status (before cursor).
+    total = db.execute(
+        select(func.count()).select_from(base.subquery())
+    ).scalar() or 0
+
     if cursor:
         cursor_row = db.execute(
             select(
@@ -426,25 +463,31 @@ def list_plans(
                 )
             )
 
-    total = db.execute(
-        select(func.count()).select_from(base.subquery())
-    ).scalar() or 0
-
     page = db.execute(
         base.order_by(transaction_plans.c.submitted_at.desc(), transaction_plans.c.plan_id.desc())
         .limit(limit + 1)
     ).all()
     has_next = len(page) > limit
     page = page[:limit]
-    plans = [
-        PlanResponse(
-            plan_id=r.plan_id,
-            workspace_id=r.workspace_id,
-            status=r.status,
-            submitted_at=r.submitted_at,
+    plans = []
+    for r in page:
+        edition_rows = db.execute(
+            select(plan_evidence.c.edition_id).where(
+                plan_evidence.c.workspace_id == workspace_id,
+                plan_evidence.c.plan_id == r.plan_id,
+            )
+        ).all()
+        plans.append(
+            PlanResponse(
+                plan_id=r.plan_id,
+                workspace_id=r.workspace_id,
+                status=r.status,
+                submitted_at=r.submitted_at,
+                summary=r.summary,
+                submitted_by=r.submitted_by,
+                evidence_edition_ids=[row.edition_id for row in edition_rows],
+            )
         )
-        for r in page
-    ]
     next_cursor = plans[-1].plan_id if has_next else None
     return QueuePage(plans=plans, total=total, next_cursor=next_cursor)
 
@@ -487,12 +530,21 @@ def submit_plan(
                 )
             ).one_or_none()
             if existing:
+                edition_rows = db.execute(
+                    select(plan_evidence.c.edition_id).where(
+                        plan_evidence.c.workspace_id == workspace_id,
+                        plan_evidence.c.plan_id == existing.plan_id,
+                    )
+                ).all()
                 response.status_code = status.HTTP_200_OK
                 return PlanResponse(
                     plan_id=existing.plan_id,
                     workspace_id=existing.workspace_id,
                     status=existing.status,
                     submitted_at=existing.submitted_at,
+                    summary=existing.summary,
+                    submitted_by=existing.submitted_by,
+                    evidence_edition_ids=[row.edition_id for row in edition_rows],
                 )
 
     plan_id = str(uuid4())
@@ -535,6 +587,9 @@ def submit_plan(
         workspace_id=workspace_id,
         status="submitted",
         submitted_at=now,
+        summary=body.summary,
+        submitted_by=member["user_id"],
+        evidence_edition_ids=list(dict.fromkeys(body.evidence_edition_ids)),
     )
 
 
@@ -682,6 +737,15 @@ def decide_plan(
             db, workspace_id, member["user_id"], f"plan.{body.outcome}", plan_id,
             request.headers.get("X-Request-Id"),
         )
+        # Mark the plan decided so queue and detail agree.
+        db.execute(
+            update(transaction_plans)
+            .where(
+                transaction_plans.c.workspace_id == workspace_id,
+                transaction_plans.c.plan_id == plan_id,
+            )
+            .values(status="decided")
+        )
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -697,4 +761,42 @@ def decide_plan(
         reason=body.reason,
         decided_at=now,
         reviewer_id=member["user_id"],
+    )
+
+
+@router.post(
+    "/workspaces/{workspace_id}/evidence",
+    response_model=EvidenceResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create an immutable evidence edition in a workspace",
+)
+def create_evidence(
+    workspace_id: str,
+    body: EvidenceCreate,
+    request: Request,
+    member: dict = Depends(get_workspace_member),
+    db: Session = Depends(get_db),
+):
+    from_frontend(request)
+    if member["role"] not in ("owner", "analyst"):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only an owner or analyst can create evidence editions.",
+        )
+    edition_id = str(uuid4())
+    now = _now()
+    db.execute(
+        insert(evidence_editions).values(
+            edition_id=edition_id,
+            workspace_id=workspace_id,
+            created_by=member["user_id"],
+            created_at=now,
+        )
+    )
+    db.commit()
+    return EvidenceResponse(
+        edition_id=edition_id,
+        workspace_id=workspace_id,
+        created_by=member["user_id"],
+        created_at=now,
     )
