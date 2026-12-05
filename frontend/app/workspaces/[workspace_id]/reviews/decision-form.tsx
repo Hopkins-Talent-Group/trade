@@ -5,6 +5,59 @@ import { workspacePlans } from "@/lib/api";
 
 type Outcome = "approved" | "rejected";
 
+export type CitedEvidence = {
+  edition_id: string;
+  legacy_edition_id?: string | null;
+  source: string;
+  observed_at: string | null;
+  measures: Array<Array<string>>;
+  href: string | null;
+  created_by: string;
+  created_at: string;
+};
+
+export function EvidenceList({ evidence }: { evidence?: CitedEvidence[] }) {
+  if (!evidence || evidence.length === 0) return null;
+  return (
+    <div className="evidence-cited" aria-label="Cited evidence">
+      <h4>Cited evidence</h4>
+      <ul>
+        {evidence.map(edition => (
+          <li key={edition.edition_id}>
+            <p>{edition.source}</p>
+            <p className="field-hint">
+              Citation {edition.legacy_edition_id ?? edition.edition_id}
+            </p>
+            <p className="field-hint">
+              {edition.observed_at ? (
+                <>
+                  Observed{" "}
+                  <time dateTime={edition.observed_at}>
+                    {new Date(edition.observed_at).toLocaleString()}
+                  </time>
+                </>
+              ) : (
+                "Observation time unavailable"
+              )}{" "}
+              by {edition.created_by}
+            </p>
+            {edition.measures && edition.measures.length > 0 && (
+              <p className="field-hint">
+                {edition.measures.map(([name, value]) => `${name}: ${value}`).join(" · ")}
+              </p>
+            )}
+            {edition.href && (
+              <a href={edition.href} rel="noreferrer noopener" target="_blank">
+                {edition.href}
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function DecisionForm({
   workspaceId,
   planId,
@@ -12,7 +65,7 @@ export function DecisionForm({
 }: {
   workspaceId: string;
   planId: string;
-  evidence?: string[];
+  evidence: CitedEvidence[];
 }) {
   const [outcome, setOutcome] = useState<Outcome>("approved");
   const [reason, setReason] = useState("");
@@ -78,16 +131,7 @@ export function DecisionForm({
           Reject
         </label>
       </fieldset>
-      {evidence && evidence.length > 0 && (
-        <div className="evidence-cited" aria-label="Cited evidence">
-          <h4>Cited evidence</h4>
-          <ul>
-            {evidence.map((editionId, index) => (
-              <li key={index}>{editionId}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <EvidenceList evidence={evidence} />
       <label htmlFor={`decision-reason-${planId}`}>Reason for decision</label>
       <textarea
         id={`decision-reason-${planId}`}

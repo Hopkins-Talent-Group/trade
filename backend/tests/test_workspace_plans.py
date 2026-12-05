@@ -1,6 +1,7 @@
 """Tests for the workspace-scoped plan workflow (docs/saas/plan.md)."""
 
 import time
+import json
 import unittest
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
@@ -9,7 +10,8 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, insert, select
+from sqlalchemy import create_engine, insert, select, text, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from app.api.v1.endpoints.account import SESSION, digest
@@ -23,12 +25,14 @@ from app.db.accounts import (
 )
 from app.db.plans import (
     evidence_editions,
+    idempotency_keys,
     metadata as plans_metadata,
     plan_decisions,
     plan_evidence,
     transaction_plans,
     workspace_invitations,
 )
+from app.api.v1.endpoints.workspace_plans import _request_hash
 from app.db.session import get_db
 from app.main import app
 
@@ -129,6 +133,10 @@ class WorkspacePlansTests(unittest.TestCase):
                         edition_id=edition_id,
                         workspace_id="ws-alpha",
                         created_by="user-owner",
+                        source="Market bar data",
+                        observed_at=datetime(2026, 12, 5, 10, 0, 0, tzinfo=timezone.utc),
+                        measures=json.dumps([["price", "2600.25"]]),
+                        href=None,
                     )
                 )
             key = "session-cookie-key-alpha"
@@ -520,6 +528,123 @@ class WorkspacePlansTests(unittest.TestCase):
         )
         self.assertEqual(r2.status_code, 409, r2.text)
 
+    def test_submit_retry_skips_citation_validation_for_saved_request(self):
+        """A retry after upgrade may cite an ID the migration re-keyed."""
+        body = {"evidence_edition_ids": ["legacy-citation"], "summary": "Saved plan"}
+        with self.Session() as db:
+            db.execute(
+                insert(transaction_plans).values(
+                    plan_id="plan-retry",
+                    workspace_id="ws-alpha",
+                    submitted_by="user-owner",
+                    submitted_at=datetime.now(timezone.utc),
+                    status="submitted",
+                    summary="Saved plan",
+                    payload=json.dumps(body),
+                )
+            )
+            db.execute(
+                insert(idempotency_keys).values(
+                    workspace_id="ws-alpha",
+                    actor_id="user-owner",
+                    operation="submit_plan",
+                    client_key="retry-key",
+                    request_hash=_request_hash(body),
+                    result_ref="plan-retry",
+                )
+            )
+            db.commit()
+        retry = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json=body,
+            headers={"Idempotency-Key": "retry-key"},
+        )
+        self.assertEqual(retry.status_code, 200, retry.text)
+        self.assertEqual(retry.json()["plan_id"], "plan-retry")
+        # The same unknown citation with a new key is still rejected.
+        fresh = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json=body,
+            headers={"Idempotency-Key": "new-key"},
+        )
+        self.assertEqual(fresh.status_code, 422, fresh.text)
+
+    def test_decision_retry_accepts_legacy_hash_for_same_plan(self):
+        plan_id = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Buy XAU", "evidence_edition_ids": ["ed-1"]},
+        ).json()["plan_id"]
+        reviewer = self._as("user-reviewer")
+        body = {"outcome": "approved", "reason": "Legacy decision"}
+        with self.Session() as db:
+            db.execute(
+                insert(plan_decisions).values(
+                    workspace_id="ws-alpha",
+                    plan_id=plan_id,
+                    submitted_by="user-owner",
+                    reviewer_id="user-reviewer",
+                    outcome="approved",
+                    reason="Legacy decision",
+                    decided_at=datetime.now(timezone.utc),
+                )
+            )
+            # A pre-upgrade record: hash covers the body only, target is in result_ref.
+            db.execute(
+                insert(idempotency_keys).values(
+                    workspace_id="ws-alpha",
+                    actor_id="user-reviewer",
+                    operation="decide_plan",
+                    client_key="legacy-key",
+                    request_hash=_request_hash(body),
+                    result_ref=plan_id,
+                )
+            )
+            db.commit()
+        retry = self._post(
+            reviewer,
+            f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions",
+            json=body,
+            headers={"Idempotency-Key": "legacy-key"},
+        )
+        self.assertEqual(retry.status_code, 200, retry.text)
+        self.assertEqual(retry.json()["reason"], "Legacy decision")
+
+    def test_decision_retry_rejects_legacy_hash_for_other_plan(self):
+        plan_id = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Buy XAU", "evidence_edition_ids": ["ed-1"]},
+        ).json()["plan_id"]
+        other_id = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Sell XAU", "evidence_edition_ids": ["ed-1"]},
+        ).json()["plan_id"]
+        reviewer = self._as("user-reviewer")
+        body = {"outcome": "approved", "reason": "Legacy decision"}
+        with self.Session() as db:
+            db.execute(
+                insert(idempotency_keys).values(
+                    workspace_id="ws-alpha",
+                    actor_id="user-reviewer",
+                    operation="decide_plan",
+                    client_key="legacy-key",
+                    request_hash=_request_hash(body),
+                    result_ref=other_id,
+                )
+            )
+            db.commit()
+        retry = self._post(
+            reviewer,
+            f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions",
+            json=body,
+            headers={"Idempotency-Key": "legacy-key"},
+        )
+        self.assertEqual(retry.status_code, 409, retry.text)
+
     # ---------------------------------------------------------------- invite
 
     def test_invite_owner(self):
@@ -628,17 +753,82 @@ class WorkspacePlansTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_evidence_normalizes_offset_and_is_readable_by_reviewer(self):
+        analyst = self._as("user-analyst")
+        created = self._post(
+            analyst,
+            "/api/v1/workspaces/ws-alpha/evidence",
+            json={
+                "source": "Market bar data",
+                "observed_at": "2026-12-04T12:00:00+08:00",
+                "measures": [["price", "2600.25"]],
+                "href": "https://example.test/bar",
+            },
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        edition = created.json()
+        # +08:00 normalizes to 04:00 UTC and is returned as an explicit UTC instant.
+        self.assertTrue(edition["observed_at"].startswith("2026-12-04T04:00:00"), edition)
+        self.assertEqual(edition["source"], "Market bar data")
+        self.assertEqual(edition["measures"], [["price", "2600.25"]])
+        self.assertEqual(edition["href"], "https://example.test/bar")
+
+        plan_id = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Buy XAU", "evidence_edition_ids": [edition["edition_id"]]},
+        ).json()["plan_id"]
+
+        reviewer = self._as("user-reviewer")
+        detail = reviewer.get(
+            f"/api/v1/workspaces/ws-alpha/plans/{plan_id}",
+            headers={"Origin": ORIGIN},
+        )
+        self.assertEqual(detail.status_code, 200, detail.text)
+        stored = detail.json()["evidence_editions"]
+        self.assertEqual(len(stored), 1)
+        self.assertEqual(stored[0]["edition_id"], edition["edition_id"])
+        self.assertEqual(stored[0]["source"], "Market bar data")
+        self.assertTrue(stored[0]["observed_at"].startswith("2026-12-04T04:00:00"), stored[0])
+        self.assertEqual(stored[0]["measures"], [["price", "2600.25"]])
+        self.assertEqual(stored[0]["href"], "https://example.test/bar")
+
+    def test_detail_reports_unknown_observation_time_as_null(self):
+        with self.Session() as db:
+            db.execute(
+                insert(evidence_editions).values(
+                    edition_id="ed-legacy",
+                    workspace_id="ws-alpha",
+                    created_by="user-owner",
+                    source="Cited observation unavailable (legacy record)",
+                    observed_at=None,
+                    measures="[]",
+                    href=None,
+                )
+            )
+            db.commit()
+        plan_id = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Legacy plan", "evidence_edition_ids": ["ed-legacy"]},
+        ).json()["plan_id"]
+        reviewer = self._as("user-reviewer")
+        detail = reviewer.get(
+            f"/api/v1/workspaces/ws-alpha/plans/{plan_id}",
+            headers={"Origin": ORIGIN},
+        ).json()
+        self.assertEqual(detail["evidence_editions"][0]["edition_id"], "ed-legacy")
+        self.assertIsNone(detail["evidence_editions"][0]["observed_at"])
+
     # ---------------------------------------------------------------- foreign keys
 
     def test_foreign_keys_reject_bad_plan_evidence(self):
         """plan_evidence FKs must enforce workspace-scoped relationships."""
-        from sqlalchemy import text
-
-        with self.engine.connect() as conn:
-            conn.execute(text("PRAGMA foreign_keys=ON"))
-            conn.commit()
-        try:
-            with self.Session() as db:
+        # foreign_keys=ON is per-connection, so enable it on the session's own
+        # connection before testing that an invalid row is rejected.
+        with self.Session() as db:
+            db.execute(text("PRAGMA foreign_keys=ON"))
+            try:
                 db.execute(
                     insert(plan_evidence).values(
                         workspace_id="ws-alpha",
@@ -647,9 +837,10 @@ class WorkspacePlansTests(unittest.TestCase):
                     )
                 )
                 db.commit()
-            self.fail("Expected IntegrityError for invalid plan_evidence FK")
-        except Exception:
-            pass  # expected
+            except IntegrityError:
+                db.rollback()
+                return  # expected: FK enforced
+        self.fail("Expected IntegrityError for invalid plan_evidence FK")
 
     # ---------------------------------------------------------------- status consistency
 
@@ -682,6 +873,52 @@ class WorkspacePlansTests(unittest.TestCase):
         ).json()
         self.assertFalse(any(p["plan_id"] == plan_id for p in pending["plans"]))
         self.assertTrue(any(p["plan_id"] == plan_id for p in decided["plans"]))
+        recorded = next(p for p in decided["plans"] if p["plan_id"] == plan_id)
+        self.assertEqual(recorded["decision"]["reason"], "Looks sound")
+        # The decided view can still show the cited observation.
+        self.assertEqual(len(recorded["evidence_editions"]), 1)
+        self.assertEqual(recorded["evidence_editions"][0]["edition_id"], "ed-1")
+        self.assertEqual(recorded["evidence_editions"][0]["source"], "Market bar data")
+
+        # A stale status column must not relabel a decided plan as submitted.
+        with self.Session() as db:
+            db.execute(
+                update(transaction_plans)
+                .where(transaction_plans.c.plan_id == plan_id)
+                .values(status="submitted")
+            )
+            db.commit()
+        decided = self.client.get(
+            "/api/v1/workspaces/ws-alpha/plans?status=decided",
+            headers={"Origin": ORIGIN},
+        ).json()
+        recorded = next(p for p in decided["plans"] if p["plan_id"] == plan_id)
+        self.assertEqual(recorded["status"], "decided")
+
+    def test_stored_decided_status_without_decision_reads_submitted(self):
+        plan_id = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "No decision yet", "evidence_edition_ids": ["ed-1"]},
+        ).json()["plan_id"]
+        with self.Session() as db:
+            db.execute(
+                update(transaction_plans)
+                .where(transaction_plans.c.plan_id == plan_id)
+                .values(status="decided")
+            )
+            db.commit()
+        pending = self.client.get(
+            "/api/v1/workspaces/ws-alpha/plans?status=pending",
+            headers={"Origin": ORIGIN},
+        ).json()
+        row = next(p for p in pending["plans"] if p["plan_id"] == plan_id)
+        self.assertEqual(row["status"], "submitted")
+        detail = self.client.get(
+            f"/api/v1/workspaces/ws-alpha/plans/{plan_id}",
+            headers={"Origin": ORIGIN},
+        ).json()
+        self.assertEqual(detail["status"], "submitted")
 
     # ---------------------------------------------------------------- cursor stability
 

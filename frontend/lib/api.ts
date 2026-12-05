@@ -9,11 +9,11 @@ export async function apiRequest(
 ) {
   const url = `${BASE_URL}${path}`;
   const response = await fetch(url, {
+    ...options,
     headers: {
       "Content-Type": "application/json",
       ...options.headers,
     },
-    ...options,
   });
 
   if (!response.ok) {
