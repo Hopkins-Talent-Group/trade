@@ -41,6 +41,7 @@ def initialize(directory: Path, domain: str) -> None:
 
     from app.core.config import settings
     from app.db.accounts import metadata as account_metadata
+    from app.db.plans import metadata as plans_metadata
     from app.db.research import engine, research_records
     from app.market_data import read_snapshot
 
@@ -48,6 +49,7 @@ def initialize(directory: Path, domain: str) -> None:
         raise SystemExit(f"Check ALLOWED_HOSTS in {config} before changing the site's hostname.")
     research_records.create(engine, checkfirst=True)
     account_metadata.create_all(engine)
+    plans_metadata.create_all(engine)
     print(f"API storage initialized in {directory} for {domain}")
     try:
         read_snapshot(settings.MARKET_DATA_DIR)

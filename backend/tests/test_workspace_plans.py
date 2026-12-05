@@ -2,16 +2,17 @@
 
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, insert, select
 from sqlalchemy.orm import sessionmaker
 
 from app.api.v1.endpoints.account import SESSION, digest
-from app.api.v1.endpoints.workspace_plans import router as workspace_plans_router
 from app.core.config import settings
 from app.db.accounts import (
     metadata as accounts_metadata,
@@ -20,16 +21,24 @@ from app.db.accounts import (
     users,
     workspaces,
 )
-from app.db.plans import metadata as plans_metadata
+from app.db.plans import (
+    evidence_editions,
+    metadata as plans_metadata,
+    plan_decisions,
+    transaction_plans,
+    workspace_invitations,
+)
 from app.db.session import get_db
 from app.main import app
+
+ORIGIN = "http://localhost:3000"
 
 
 class WorkspacePlansTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         settings.ENVIRONMENT = "development"
-        settings.AUTH_FRONTEND_ORIGIN = "http://localhost:3000"
+        settings.AUTH_FRONTEND_ORIGIN = ORIGIN
 
     def setUp(self):
         temp = TemporaryDirectory()
@@ -87,42 +96,40 @@ class WorkspacePlansTests(unittest.TestCase):
                 )
             )
             db.execute(
+                insert(users).values(
+                    user_id="user-invitee",
+                    google_subject="google-invitee",
+                    email="invitee@example.test",
+                    display_name="Invitee",
+                )
+            )
+            db.execute(
                 insert(workspaces).values(
                     workspace_id="ws-alpha", name="Alpha workspace"
                 )
             )
-            db.execute(
-                insert(members).values(
-                    workspace_id="ws-alpha",
-                    user_id="user-owner",
-                    role="owner",
-                    status="active",
+            for user_id, role in [
+                ("user-owner", "owner"),
+                ("user-analyst", "analyst"),
+                ("user-reviewer", "reviewer"),
+                ("user-viewer", "viewer"),
+            ]:
+                db.execute(
+                    insert(members).values(
+                        workspace_id="ws-alpha",
+                        user_id=user_id,
+                        role=role,
+                        status="active",
+                    )
                 )
-            )
-            db.execute(
-                insert(members).values(
-                    workspace_id="ws-alpha",
-                    user_id="user-analyst",
-                    role="analyst",
-                    status="active",
+            for edition_id in ("ed-1", "ed-2"):
+                db.execute(
+                    insert(evidence_editions).values(
+                        edition_id=edition_id,
+                        workspace_id="ws-alpha",
+                        created_by="user-owner",
+                    )
                 )
-            )
-            db.execute(
-                insert(members).values(
-                    workspace_id="ws-alpha",
-                    user_id="user-reviewer",
-                    role="reviewer",
-                    status="active",
-                )
-            )
-            db.execute(
-                insert(members).values(
-                    workspace_id="ws-alpha",
-                    user_id="user-viewer",
-                    role="viewer",
-                    status="active",
-                )
-            )
             key = "session-cookie-key-alpha"
             db.execute(
                 insert(sessions).values(
@@ -132,14 +139,20 @@ class WorkspacePlansTests(unittest.TestCase):
                 )
             )
             db.commit()
+        self.client = self._client_with_origin("session-cookie-key-alpha")
         self.session_cookie = {SESSION: "session-cookie-key-alpha"}
 
     # ---------------------------------------------------------------- helpers
 
-    def _as(self, user_id: str):
+    def _client_with_origin(self, cookie_key: str) -> TestClient:
+        client = TestClient(app, base_url="http://localhost")
+        client.cookies.set(SESSION, cookie_key)
+        return client
+
+    def _as(self, user_id: str) -> TestClient:
         """Return a TestClient bearing that user's session cookie."""
         with self.Session() as db:
-            key = f"session-cookie-{user_id}"
+            key = f"session-cookie-{user_id}-{uuid4().hex[:8]}"
             db.execute(
                 insert(sessions).values(
                     digest=digest(key),
@@ -148,22 +161,42 @@ class WorkspacePlansTests(unittest.TestCase):
                 )
             )
             db.commit()
-        return TestClient(app, base_url="http://localhost", cookies={SESSION: key})
+        return self._client_with_origin(key)
+
+    def _post(self, client: TestClient, path: str, json=None, headers=None):
+        h = {"Origin": ORIGIN}
+        if headers:
+            h.update(headers)
+        return client.post(
+            path,
+            json=json,
+            headers=h,
+        )
 
     # ---------------------------------------------------------------- submit
 
     def test_submit_requires_session(self):
-        response = self.client.post(
+        client = TestClient(app, base_url="http://localhost")
+        response = client.post(
             "/api/v1/workspaces/ws-alpha/plans",
             json={"summary": "Buy XAU on the dip", "evidence_edition_ids": ["ed-1"]},
+            headers={"Origin": ORIGIN},
         )
         self.assertEqual(response.status_code, 401)
 
+    def test_submit_requires_origin(self):
+        client = self._client_with_origin("session-cookie-key-alpha")
+        response = client.post(
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Buy XAU", "evidence_edition_ids": ["ed-1"]},
+        )
+        self.assertEqual(response.status_code, 403)
+
     def test_submit_owner(self):
-        response = self.client.post(
+        response = self._post(
+            self.client,
             "/api/v1/workspaces/ws-alpha/plans",
             json={"summary": "Buy XAU on the dip", "evidence_edition_ids": ["ed-1"]},
-            cookies=self.session_cookie,
         )
         self.assertEqual(response.status_code, 201, response.text)
         body = response.json()
@@ -173,108 +206,167 @@ class WorkspacePlansTests(unittest.TestCase):
 
     def test_submit_analyst(self):
         client = self._as("user-analyst")
-        response = client.post(
+        response = self._post(
+            client,
             "/api/v1/workspaces/ws-alpha/plans",
             json={"summary": "Sell gold at resistance", "evidence_edition_ids": []},
         )
+        self.assertEqual(response.status_code, 422, response.text)
+
+    def test_submit_valid_editions(self):
+        client = self._as("user-analyst")
+        response = self._post(
+            client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Sell gold at resistance", "evidence_edition_ids": ["ed-1"]},
+        )
         self.assertEqual(response.status_code, 201, response.text)
+
+    def test_submit_empty_editions_rejected(self):
+        client = self._as("user-analyst")
+        response = self._post(
+            client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "No evidence", "evidence_edition_ids": []},
+        )
+        self.assertEqual(response.status_code, 422, response.text)
+
+    def test_submit_foreign_edition_rejected(self):
+        client = self._as("user-analyst")
+        response = self._post(
+            client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={
+                "summary": "Foreign evidence",
+                "evidence_edition_ids": ["ed-foreign"],
+            },
+        )
+        self.assertEqual(response.status_code, 422, response.text)
 
     def test_submit_viewer_forbidden(self):
         client = self._as("user-viewer")
-        response = client.post(
+        response = self._post(
+            client,
             "/api/v1/workspaces/ws-alpha/plans",
-            json={"summary": "x", "evidence_edition_ids": []},
+            json={"summary": "x", "evidence_edition_ids": ["ed-1"]},
         )
         self.assertEqual(response.status_code, 403)
 
     def test_submit_nonexistent_workspace(self):
-        response = self.client.post(
+        response = self._post(
+            self.client,
             "/api/v1/workspaces/ws-nope/plans",
-            json={"summary": "x", "evidence_edition_ids": []},
-            cookies=self.session_cookie,
+            json={"summary": "x", "evidence_edition_ids": ["ed-1"]},
         )
         self.assertEqual(response.status_code, 404)
 
     # ---------------------------------------------------------------- queue
 
     def test_list_pending_returns_submitted_plan(self):
-        self.client.post(
+        self._post(
+            self.client,
             "/api/v1/workspaces/ws-alpha/plans",
             json={"summary": "Buy XAU", "evidence_edition_ids": ["ed-1"]},
-            cookies=self.session_cookie,
         )
         response = self.client.get(
             "/api/v1/workspaces/ws-alpha/plans?status=pending",
-            cookies=self.session_cookie,
+            headers={"Origin": ORIGIN},
         )
         self.assertEqual(response.status_code, 200, response.text)
         body = response.json()
         self.assertGreaterEqual(body["total"], 1)
         self.assertTrue(any(p["status"] == "submitted" for p in body["plans"]))
 
-    def test_list_decided_excludes_pending(self):
-        self.client.post(
+    def test_list_cursor_advances(self):
+        p1 = self._post(
+            self.client,
             "/api/v1/workspaces/ws-alpha/plans",
-            json={"summary": "Buy XAU", "evidence_edition_ids": []},
-            cookies=self.session_cookie,
-        )
-        reviewer = self._as("user-reviewer")
-        plan_id = self.client.post(
-            "/api/v1/workspaces/ws-alpha/plans",
-            json={"summary": "Buy XAU", "evidence_edition_ids": []},
-            cookies=self.session_cookie,
+            json={"summary": "Plan one", "evidence_edition_ids": ["ed-1"]},
         ).json()["plan_id"]
-        reviewer.post(
+        time.sleep(0.01)
+        p2 = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Plan two", "evidence_edition_ids": ["ed-1"]},
+        ).json()["plan_id"]
+        page1 = self.client.get(
+            "/api/v1/workspaces/ws-alpha/plans?status=pending&limit=1",
+            headers={"Origin": ORIGIN},
+        ).json()
+        self.assertEqual(len(page1["plans"]), 1)
+        self.assertEqual(page1["next_cursor"], p2)
+        page2 = self.client.get(
+            f"/api/v1/workspaces/ws-alpha/plans?status=pending&limit=1&cursor={p2}",
+            headers={"Origin": ORIGIN},
+        ).json()
+        self.assertEqual(len(page2["plans"]), 1)
+        self.assertEqual(page2["plans"][0]["plan_id"], p1)
+        self.assertIsNone(page2["next_cursor"])
+
+    def test_list_decided_excludes_pending(self):
+        plan_id = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Buy XAU", "evidence_edition_ids": ["ed-1"]},
+        ).json()["plan_id"]
+        reviewer = self._as("user-reviewer")
+        self._post(
+            reviewer,
             f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions",
             json={"outcome": "approved", "reason": "Looks sound"},
         )
         response = self.client.get(
             "/api/v1/workspaces/ws-alpha/plans?status=decided",
-            cookies=self.session_cookie,
+            headers={"Origin": ORIGIN},
         )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertGreaterEqual(response.json()["total"], 1)
 
     # ---------------------------------------------------------------- inspect
 
-    def test_get_plan_returns_decision(self):
-        plan_id = self.client.post(
+    def test_get_plan_returns_summary_and_decided_status(self):
+        plan_id = self._post(
+            self.client,
             "/api/v1/workspaces/ws-alpha/plans",
-            json={"summary": "Buy XAU", "evidence_edition_ids": ["ed-1"]},
-            cookies=self.session_cookie,
+            json={"summary": "Buy XAU thesis", "evidence_edition_ids": ["ed-1"]},
         ).json()["plan_id"]
         reviewer = self._as("user-reviewer")
-        reviewer.post(
+        self._post(
+            reviewer,
             f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions",
             json={"outcome": "rejected", "reason": "Not enough evidence"},
         )
         response = self.client.get(
             f"/api/v1/workspaces/ws-alpha/plans/{plan_id}",
-            cookies=self.session_cookie,
+            headers={"Origin": ORIGIN},
         )
         self.assertEqual(response.status_code, 200, response.text)
         body = response.json()
         self.assertEqual(body["plan_id"], plan_id)
+        self.assertEqual(body["summary"], "Buy XAU thesis")
+        self.assertEqual(body["status"], "decided")
         self.assertIsNotNone(body["decision"])
         self.assertEqual(body["decision"]["outcome"], "rejected")
+        self.assertEqual(body["evidence_edition_ids"], ["ed-1"])
 
     def test_get_plan_missing(self):
         response = self.client.get(
             "/api/v1/workspaces/ws-alpha/plans/plan-nope",
-            cookies=self.session_cookie,
+            headers={"Origin": ORIGIN},
         )
         self.assertEqual(response.status_code, 404)
 
     # ---------------------------------------------------------------- decide
 
     def test_decide_reviewer_ok(self):
-        plan_id = self.client.post(
+        plan_id = self._post(
+            self.client,
             "/api/v1/workspaces/ws-alpha/plans",
-            json={"summary": "Buy XAU", "evidence_edition_ids": []},
-            cookies=self.session_cookie,
+            json={"summary": "Buy XAU", "evidence_edition_ids": ["ed-1"]},
         ).json()["plan_id"]
         reviewer = self._as("user-reviewer")
-        response = reviewer.post(
+        response = self._post(
+            reviewer,
             f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions",
             json={"outcome": "approved", "reason": "The thesis is supported"},
         )
@@ -284,26 +376,27 @@ class WorkspacePlansTests(unittest.TestCase):
         self.assertEqual(body["reviewer_id"], "user-reviewer")
 
     def test_decide_submitter_forbidden(self):
-        plan_id = self.client.post(
+        plan_id = self._post(
+            self.client,
             "/api/v1/workspaces/ws-alpha/plans",
-            json={"summary": "Buy XAU", "evidence_edition_ids": []},
-            cookies=self.session_cookie,
+            json={"summary": "Buy XAU", "evidence_edition_ids": ["ed-1"]},
         ).json()["plan_id"]
-        response = self.client.post(
+        response = self._post(
+            self.client,
             f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions",
             json={"outcome": "approved", "reason": "Self decision"},
-            cookies=self.session_cookie,
         )
         self.assertEqual(response.status_code, 403)
 
     def test_decide_viewer_forbidden(self):
-        plan_id = self.client.post(
+        plan_id = self._post(
+            self.client,
             "/api/v1/workspaces/ws-alpha/plans",
-            json={"summary": "Buy XAU", "evidence_edition_ids": []},
-            cookies=self.session_cookie,
+            json={"summary": "Buy XAU", "evidence_edition_ids": ["ed-1"]},
         ).json()["plan_id"]
         viewer = self._as("user-viewer")
-        response = viewer.post(
+        response = self._post(
+            viewer,
             f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions",
             json={"outcome": "approved", "reason": "x"},
         )
@@ -311,39 +404,66 @@ class WorkspacePlansTests(unittest.TestCase):
 
     def test_decide_missing_plan(self):
         reviewer = self._as("user-reviewer")
-        response = reviewer.post(
+        response = self._post(
+            reviewer,
             "/api/v1/workspaces/ws-alpha/plans/plan-nope/decisions",
             json={"outcome": "approved", "reason": "x"},
         )
         self.assertEqual(response.status_code, 404)
 
     def test_competing_decision_409(self):
-        plan_id = self.client.post(
+        plan_id = self._post(
+            self.client,
             "/api/v1/workspaces/ws-alpha/plans",
-            json={"summary": "Buy XAU", "evidence_edition_ids": []},
-            cookies=self.session_cookie,
+            json={"summary": "Buy XAU", "evidence_edition_ids": ["ed-1"]},
         ).json()["plan_id"]
         reviewer = self._as("user-reviewer")
-        r1 = reviewer.post(
+        r1 = self._post(
+            reviewer,
             f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions",
             json={"outcome": "approved", "reason": "First"},
         )
-        self.assertEqual(r1.status_code, 200)
-        r2 = reviewer.post(
+        self.assertEqual(r1.status_code, 200, r1.text)
+        r2 = self._post(
+            reviewer,
             f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions",
             json={"outcome": "rejected", "reason": "Second"},
         )
         self.assertEqual(r2.status_code, 409, r2.text)
 
+    def test_concurrent_decisions_one_409(self):
+        plan_id = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Buy XAU", "evidence_edition_ids": ["ed-1"]},
+        ).json()["plan_id"]
+        results = []
+
+        def decide(outcome):
+            client = self._as("user-reviewer")
+            return self._post(
+                client,
+                f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions",
+                json={"outcome": outcome, "reason": "Concurrent " + outcome},
+            ).status_code
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [
+                pool.submit(decide, "approved"),
+                pool.submit(decide, "rejected"),
+            ]
+            for f in as_completed(futures):
+                results.append(f.result())
+        self.assertEqual(sorted(results), [200, 409])
+
     # ---------------------------------------------------------------- idempotency
 
     def test_idempotency_retry_returns_same_plan(self):
         body = {"summary": "Buy XAU", "evidence_edition_ids": ["ed-1"]}
-        headers = {"Idempotency-Key": "key-submit-1"}
+        headers = {"Idempotency-Key": "key-submit-1", "Origin": ORIGIN}
         r1 = self.client.post(
             "/api/v1/workspaces/ws-alpha/plans",
             json=body,
-            cookies=self.session_cookie,
             headers=headers,
         )
         self.assertEqual(r1.status_code, 201, r1.text)
@@ -351,69 +471,132 @@ class WorkspacePlansTests(unittest.TestCase):
         r2 = self.client.post(
             "/api/v1/workspaces/ws-alpha/plans",
             json=body,
-            cookies=self.session_cookie,
             headers=headers,
         )
         self.assertEqual(r2.status_code, 200, r2.text)
         self.assertEqual(r2.json()["plan_id"], plan_id)
 
     def test_idempotency_different_content_409(self):
-        headers = {"Idempotency-Key": "key-submit-2"}
-        self.client.post(
+        headers = {"Idempotency-Key": "key-submit-2", "Origin": ORIGIN}
+        self._post(
+            self.client,
             "/api/v1/workspaces/ws-alpha/plans",
-            json={"summary": "Buy XAU", "evidence_edition_ids": []},
-            cookies=self.session_cookie,
+            json={"summary": "Original", "evidence_edition_ids": ["ed-1"]},
             headers=headers,
         )
-        r2 = self.client.post(
+        r2 = self._post(
+            self.client,
             "/api/v1/workspaces/ws-alpha/plans",
-            json={"summary": "Different summary", "evidence_edition_ids": []},
-            cookies=self.session_cookie,
+            json={"summary": "Different summary", "evidence_edition_ids": ["ed-1"]},
             headers=headers,
         )
         self.assertEqual(r2.status_code, 409, r2.text)
 
-    def test_idempotency_retry_decision(self):
-        plan_id = self.client.post(
+    def test_idempotency_same_key_different_plan_409(self):
+        plan_id = self._post(
+            self.client,
             "/api/v1/workspaces/ws-alpha/plans",
-            json={"summary": "Buy XAU", "evidence_edition_ids": []},
-            cookies=self.session_cookie,
+            json={"summary": "Buy XAU", "evidence_edition_ids": ["ed-1"]},
         ).json()["plan_id"]
         reviewer = self._as("user-reviewer")
-        headers = {"Idempotency-Key": "key-decide-1"}
-        r1 = reviewer.post(
+        headers = {"Idempotency-Key": "key-decide-1", "Origin": ORIGIN}
+        self._post(
+            reviewer,
             f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions",
-            json={"outcome": "approved", "reason": "Looks sound"},
-            cookies={"trade_web_session": "session-cookie-user-reviewer"},
+            json={"outcome": "approved", "reason": "First plan"},
             headers=headers,
         )
-        self.assertEqual(r1.status_code, 200, r1.text)
-        r2 = reviewer.post(
-            f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions",
-            json={"outcome": "approved", "reason": "Looks sound"},
-            cookies={"trade_web_session": "session-cookie-user-reviewer"},
+        plan_id_2 = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Second plan", "evidence_edition_ids": ["ed-1"]},
+        ).json()["plan_id"]
+        r2 = self._post(
+            reviewer,
+            f"/api/v1/workspaces/ws-alpha/plans/{plan_id_2}/decisions",
+            json={"outcome": "approved", "reason": "First plan"},
             headers=headers,
         )
-        self.assertEqual(r2.status_code, 200, r2.text)
-        self.assertEqual(r2.json()["outcome"], "approved")
+        self.assertEqual(r2.status_code, 409, r2.text)
 
     # ---------------------------------------------------------------- invite
 
     def test_invite_owner(self):
-        response = self.client.post(
+        response = self._post(
+            self.client,
             "/api/v1/workspaces/ws-alpha/invitations",
             json={"invited_email": "new@example.test", "role": "reviewer"},
-            cookies=self.session_cookie,
         )
         self.assertEqual(response.status_code, 201, response.text)
         body = response.json()
         self.assertEqual(body["role"], "reviewer")
         self.assertEqual(body["invited_email"], "new@example.test")
+        return body["invitation_id"]
 
     def test_invite_analyst_forbidden(self):
         analyst = self._as("user-analyst")
-        response = analyst.post(
+        response = self._post(
+            analyst,
             "/api/v1/workspaces/ws-alpha/invitations",
             json={"invited_email": "new@example.test", "role": "reviewer"},
         )
         self.assertEqual(response.status_code, 403)
+
+    # ---------------------------------------------------------------- accept invitation
+
+    def test_accept_invitation_grants_membership(self):
+        with self.Session() as db:
+            token = "accept-me-token"
+            db.execute(
+                insert(workspace_invitations).values(
+                    invitation_id="inv-accept",
+                    workspace_id="ws-alpha",
+                    invited_email="invitee@example.test",
+                    role="reviewer",
+                    token=token,
+                    expires=int(time.time()) + 3600,
+                    created_by="user-owner",
+                )
+            )
+            db.commit()
+        invitee = self._as("user-invitee")
+        response = self._post(
+            invitee,
+            f"/api/v1/workspaces/ws-alpha/invitations/{token}/accept",
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["role"], "reviewer")
+        self.assertEqual(body["status"], "active")
+
+    def test_accept_wrong_email_forbidden(self):
+        with self.Session() as db:
+            token = "accept-wrong-token"
+            db.execute(
+                insert(
+                    __import__("app.db.plans", fromlist=["workspace_invitations"]).workspace_invitations  # noqa
+                ).values(
+                    invitation_id="inv-accept-wrong",
+                    workspace_id="ws-alpha",
+                    invited_email="other@example.test",
+                    role="reviewer",
+                    token=token,
+                    expires=int(time.time()) + 3600,
+                    created_by="user-owner",
+                )
+            )
+            db.commit()
+        invitee = self._as("user-invitee")
+        response = self._post(
+            invitee,
+            f"/api/v1/workspaces/ws-alpha/invitations/{token}/accept",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_accept_unknown_token_404(self):
+        invitee = self._as("user-invitee")
+        response = self._post(
+            invitee,
+            "/api/v1/workspaces/ws-alpha/invitations/no-such-token/accept",
+        )
+        self.assertEqual(response.status_code, 404)

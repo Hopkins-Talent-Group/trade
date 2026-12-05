@@ -3,15 +3,16 @@
 Implements the private contracts from docs/saas/plan.md ("Backend for frontend
 integration") and the schema from docs/saas/multi-tenant-database.md:
 
-* ``POST /invitations``        owner invites a reviewer
-* ``GET /plans``               bounded pending/decided queue with cursor
-* ``POST /plans``              analyst submits dated evidence (idempotent)
-* ``GET /plans/{plan_id}``     inspect plan and any decision
-* ``POST /plans/{plan_id}/decisions``  reviewer decides (reviewer != submitter)
+* ``POST /invitations``               owner invites a reviewer
+* ``POST /invitations/{token}/accept`` invitee consumes an invitation and gains membership
+* ``GET /plans``                      bounded pending/decided queue with cursor
+* ``POST /plans``                     analyst submits dated evidence (idempotent)
+* ``GET /plans/{plan_id}``            inspect plan and any decision
+* ``POST /plans/{plan_id}/decisions`` reviewer decides (reviewer != submitter)
 
-Every endpoint resolves an active workspace membership from the browser
-session cookie before reading or writing private data. The legacy bearer-based
-endpoints are untouched.
+Every endpoint reuses the existing session and frontend-origin checks from
+``app.api.v1.endpoints.account`` before applying workspace roles. The legacy
+bearer-based endpoints are untouched.
 """
 
 import time
@@ -22,19 +23,22 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import and_, func, insert, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.accounts import members, sessions, users, workspaces
 from app.db.plans import (
     audit_events,
+    evidence_editions,
     idempotency_keys,
     plan_decisions,
+    plan_evidence,
     transaction_plans,
     workspace_invitations,
 )
 from app.db.session import get_db
-from app.api.v1.endpoints.account import SESSION, digest
+from app.api.v1.endpoints.account import SESSION, active_session, from_frontend
 
 router = APIRouter()
 
@@ -46,20 +50,14 @@ def get_workspace_member(
 ) -> dict:
     """Resolve the signed-in caller and their active membership in a workspace.
 
-    Returns the member dict or raises 401/403/404 per the plan contract.
+    Reuses ``active_session`` (session expiry plus test-admin gating) before
+    applying workspace roles. Write endpoints additionally enforce
+    ``from_frontend`` (the configured origin check for cookie writes). Returns
+    the member dict or raises 401/403/404.
     """
-    key = request.cookies.get(SESSION)
-    if not key:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in to continue.")
-    row = db.execute(
-        select(sessions.c.user_id, sessions.c.expires).where(
-            sessions.c.digest == digest(key),
-            sessions.c.expires > int(time.time()),
-        )
-    ).one_or_none()
-    if row is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in to continue.")
-    user_id = row.user_id
+    # Validate the session (excluding test-admin sessions outside their
+    # permitted environment).
+    user_id, _expires = active_session(request, db)
 
     membership = db.execute(
         select(members.c.role, members.c.status).where(
@@ -98,6 +96,10 @@ class InvitationCreate(BaseModel):
     )
 
 
+class InvitationAccept(BaseModel):
+    pass
+
+
 class PlanCreate(BaseModel):
     evidence_edition_ids: List[str] = Field(default_factory=list)
     summary: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -117,6 +119,13 @@ class InvitationResponse(BaseModel):
     workspace_id: str
     invited_email: str
     role: str
+
+
+class MembershipResponse(BaseModel):
+    workspace_id: str
+    user_id: str
+    role: str
+    status: str
 
 
 class PlanResponse(BaseModel):
@@ -171,7 +180,7 @@ def _check_idempotency(
 ) -> Optional[str]:
     """Return a cached result reference for an identical retry, else None.
 
-    A reused key with different content raises 409.
+    A reused key with different content (or a different target) raises 409.
     """
     row = db.execute(
         select(idempotency_keys).where(
@@ -186,7 +195,7 @@ def _check_idempotency(
     if row.request_hash != _request_hash(payload):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "This idempotency key was used with different content.",
+            "This idempotency key was used with different content or target.",
         )
     return row.result_ref
 
@@ -199,6 +208,7 @@ def _record_idempotency(
     client_key: str,
     payload: Any,
     result_ref: str,
+    target_plan_id: Optional[str] = None,
 ) -> None:
     db.execute(
         insert(idempotency_keys).values(
@@ -207,6 +217,7 @@ def _record_idempotency(
             operation=operation,
             client_key=client_key,
             request_hash=_request_hash(payload),
+            target_plan_id=target_plan_id,
             result_ref=result_ref,
         )
     )
@@ -232,6 +243,29 @@ def _audit(
     )
 
 
+def _validate_editions(db: Session, workspace_id: str, edition_ids: List[str]) -> None:
+    """Reject empty or foreign/unknown evidence editions."""
+    if not edition_ids:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "A plan must cite at least one immutable evidence edition.",
+        )
+    unique_ids = list(dict.fromkeys(edition_ids))
+    rows = db.execute(
+        select(evidence_editions.c.edition_id).where(
+            evidence_editions.c.workspace_id == workspace_id,
+            evidence_editions.c.edition_id.in_(unique_ids),
+        )
+    ).all()
+    found = {row.edition_id for row in rows}
+    missing = [eid for eid in unique_ids if eid not in found]
+    if missing:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Unknown or foreign evidence editions: " + ", ".join(missing),
+        )
+
+
 # ---------------------------------------------------------------- endpoints
 
 @router.post(
@@ -243,9 +277,11 @@ def _audit(
 def invite_member(
     workspace_id: str,
     body: InvitationCreate,
+    request: Request,
     member: dict = Depends(get_workspace_member),
     db: Session = Depends(get_db),
 ):
+    from_frontend(request)
     if member["role"] != "owner":
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, "Only the workspace owner can invite members."
@@ -270,6 +306,76 @@ def invite_member(
         workspace_id=workspace_id,
         invited_email=body.invited_email,
         role=body.role,
+    )
+
+
+@router.post(
+    "/workspaces/{workspace_id}/invitations/{token}/accept",
+    response_model=MembershipResponse,
+    summary="Consume an invitation and gain workspace membership",
+)
+def accept_invitation(
+    workspace_id: str,
+    token: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    from_frontend(request)
+    # Invitation acceptance grants membership, so we validate the session
+    # without requiring prior workspace membership.
+    user_id, _expires = active_session(request, db)
+    now = int(time.time())
+    invitation = db.execute(
+        select(workspace_invitations).where(
+            workspace_invitations.c.token == token,
+            workspace_invitations.c.workspace_id == workspace_id,
+            workspace_invitations.c.consumed_at.is_(None),
+            workspace_invitations.c.expires > now,
+        )
+    ).one_or_none()
+    if invitation is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Invitation not found or already consumed.")
+
+    # The signed-in recipient must be the invited party.
+    user = db.execute(
+        select(users.c.email).where(users.c.user_id == user_id)
+    ).one_or_none()
+    if user is None or user.email != invitation.invited_email:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "This invitation was issued to a different email address."
+        )
+
+    # Idempotent: a membership already granted is not recreated.
+    try:
+        db.execute(
+            insert(members).values(
+                workspace_id=workspace_id,
+                user_id=user_id,
+                role=invitation.role,
+                status="active",
+            )
+        )
+    except IntegrityError:
+        existing = db.execute(
+            select(members.c.status).where(
+                members.c.workspace_id == workspace_id,
+                members.c.user_id == user_id,
+            )
+        ).one_or_none()
+        if existing is None or existing.status != "active":
+            raise
+
+    db.execute(
+        update(workspace_invitations)
+        .where(workspace_invitations.c.token == token)
+        .values(consumed_at=_now())
+    )
+    db.commit()
+    return MembershipResponse(
+        workspace_id=workspace_id,
+        user_id=user_id,
+        role=invitation.role,
+        status="active",
     )
 
 
@@ -299,13 +405,37 @@ def list_plans(
             transaction_plans.c.plan_id.in_(select(plan_decisions.c.plan_id))
         )
 
+    if cursor:
+        cursor_row = db.execute(
+            select(
+                transaction_plans.c.submitted_at,
+                transaction_plans.c.plan_id,
+            ).where(
+                transaction_plans.c.workspace_id == workspace_id,
+                transaction_plans.c.plan_id == cursor,
+            )
+        ).one_or_none()
+        if cursor_row is not None:
+            base = base.where(
+                or_(
+                    transaction_plans.c.submitted_at < cursor_row.submitted_at,
+                    and_(
+                        transaction_plans.c.submitted_at == cursor_row.submitted_at,
+                        transaction_plans.c.plan_id < cursor_row.plan_id,
+                    ),
+                )
+            )
+
     total = db.execute(
         select(func.count()).select_from(base.subquery())
     ).scalar() or 0
 
     page = db.execute(
-        base.order_by(transaction_plans.c.submitted_at.desc()).limit(limit)
+        base.order_by(transaction_plans.c.submitted_at.desc(), transaction_plans.c.plan_id.desc())
+        .limit(limit + 1)
     ).all()
+    has_next = len(page) > limit
+    page = page[:limit]
     plans = [
         PlanResponse(
             plan_id=r.plan_id,
@@ -315,7 +445,7 @@ def list_plans(
         )
         for r in page
     ]
-    next_cursor = plans[-1].plan_id if len(plans) == limit else None
+    next_cursor = plans[-1].plan_id if has_next else None
     return QueuePage(plans=plans, total=total, next_cursor=next_cursor)
 
 
@@ -333,17 +463,21 @@ def submit_plan(
     member: dict = Depends(get_workspace_member),
     db: Session = Depends(get_db),
 ):
+    from_frontend(request)
     if member["role"] not in ("owner", "analyst"):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
             "Only an owner or analyst can submit a plan.",
         )
 
+    _validate_editions(db, workspace_id, body.evidence_edition_ids)
+
     idempotency_key = request.headers.get("Idempotency-Key")
+    payload = body.model_dump()
     if idempotency_key:
         cached = _check_idempotency(
             db, workspace_id, member["user_id"], "submit_plan",
-            idempotency_key, body.model_dump(),
+            idempotency_key, payload,
         )
         if cached is not None:
             existing = db.execute(
@@ -363,27 +497,39 @@ def submit_plan(
 
     plan_id = str(uuid4())
     now = _now()
-    db.execute(
-        insert(transaction_plans).values(
-            plan_id=plan_id,
-            workspace_id=workspace_id,
-            submitted_by=member["user_id"],
-            submitted_at=now,
-            status="submitted",
-            evidence_edition_ids=",".join(body.evidence_edition_ids),
-            payload=body.model_dump_json(),
+    try:
+        db.execute(
+            insert(transaction_plans).values(
+                plan_id=plan_id,
+                workspace_id=workspace_id,
+                submitted_by=member["user_id"],
+                submitted_at=now,
+                status="submitted",
+                summary=body.summary,
+                payload=body.model_dump_json(),
+            )
         )
-    )
-    if idempotency_key:
-        _record_idempotency(
-            db, workspace_id, member["user_id"], "submit_plan",
-            idempotency_key, body.model_dump(), plan_id,
+        for edition_id in list(dict.fromkeys(body.evidence_edition_ids)):
+            db.execute(
+                insert(plan_evidence).values(
+                    workspace_id=workspace_id,
+                    plan_id=plan_id,
+                    edition_id=edition_id,
+                )
+            )
+        if idempotency_key:
+            _record_idempotency(
+                db, workspace_id, member["user_id"], "submit_plan",
+                idempotency_key, payload, plan_id,
+            )
+        _audit(
+            db, workspace_id, member["user_id"], "plan.submitted", plan_id,
+            request.headers.get("X-Request-Id"),
         )
-    _audit(
-        db, workspace_id, member["user_id"], "plan.submitted", plan_id,
-        request.headers.get("X-Request-Id"),
-    )
-    db.commit()
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise
     return PlanResponse(
         plan_id=plan_id,
         workspace_id=workspace_id,
@@ -412,6 +558,13 @@ def get_plan(
     if plan is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Plan not found.")
 
+    edition_rows = db.execute(
+        select(plan_evidence.c.edition_id).where(
+            plan_evidence.c.workspace_id == workspace_id,
+            plan_evidence.c.plan_id == plan_id,
+        )
+    ).all()
+
     decision = db.execute(
         select(plan_decisions).where(
             plan_decisions.c.workspace_id == workspace_id,
@@ -423,11 +576,9 @@ def get_plan(
         workspace_id=plan.workspace_id,
         submitted_by=plan.submitted_by,
         submitted_at=plan.submitted_at,
-        status=plan.status,
-        evidence_edition_ids=(
-            plan.evidence_edition_ids.split(",") if plan.evidence_edition_ids else []
-        ),
-        summary="",
+        status="decided" if decision is not None else plan.status,
+        evidence_edition_ids=[row.edition_id for row in edition_rows],
+        summary=plan.summary,
         decision=(
             {
                 "outcome": decision.outcome,
@@ -454,6 +605,7 @@ def decide_plan(
     member: dict = Depends(get_workspace_member),
     db: Session = Depends(get_db),
 ):
+    from_frontend(request)
     if member["role"] != "reviewer":
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
@@ -475,10 +627,12 @@ def decide_plan(
             status.HTTP_403_FORBIDDEN,
             "A reviewer cannot decide their own submission.",
         )
+
+    payload = {**body.model_dump(), "plan_id": plan_id}
     if idempotency_key:
         cached = _check_idempotency(
             db, workspace_id, member["user_id"], "decide_plan",
-            idempotency_key, body.model_dump(),
+            idempotency_key, payload,
         )
         if cached is not None:
             existing = db.execute(
@@ -495,6 +649,7 @@ def decide_plan(
                     decided_at=existing.decided_at,
                     reviewer_id=existing.reviewer_id,
                 )
+
     existing = db.execute(
         select(plan_decisions).where(
             plan_decisions.c.workspace_id == workspace_id,
@@ -506,27 +661,36 @@ def decide_plan(
             status.HTTP_409_CONFLICT,
             "A decision has already been recorded for this plan.",
         )
-    db.execute(
-        insert(plan_decisions).values(
-            workspace_id=workspace_id,
-            plan_id=plan_id,
-            submitted_by=plan.submitted_by,
-            reviewer_id=member["user_id"],
-            outcome=body.outcome,
-            reason=body.reason,
-            decided_at=now,
+    try:
+        db.execute(
+            insert(plan_decisions).values(
+                workspace_id=workspace_id,
+                plan_id=plan_id,
+                submitted_by=plan.submitted_by,
+                reviewer_id=member["user_id"],
+                outcome=body.outcome,
+                reason=body.reason,
+                decided_at=now,
+            )
         )
-    )
-    if idempotency_key:
-        _record_idempotency(
-            db, workspace_id, member["user_id"], "decide_plan",
-            idempotency_key, body.model_dump(), plan_id,
+        if idempotency_key:
+            _record_idempotency(
+                db, workspace_id, member["user_id"], "decide_plan",
+                idempotency_key, payload, plan_id, target_plan_id=plan_id,
+            )
+        _audit(
+            db, workspace_id, member["user_id"], f"plan.{body.outcome}", plan_id,
+            request.headers.get("X-Request-Id"),
         )
-    _audit(
-        db, workspace_id, member["user_id"], f"plan.{body.outcome}", plan_id,
-        request.headers.get("X-Request-Id"),
-    )
-    db.commit()
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        # A concurrent reviewer won the decision; report 409 so the loser can
+        # load the recorded decision instead of seeing a 500.
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "A decision has already been recorded for this plan.",
+        )
     return DecisionResponse(
         plan_id=plan_id,
         outcome=body.outcome,
