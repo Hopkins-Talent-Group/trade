@@ -4,21 +4,31 @@ The `/login` route and Google sign-in UI are already integrated with the account
 
 ## Configuration
 
-Set the following variables in the backend deployment environment:
+Set these variables in the backend deployment environment. The Google OAuth Web Client ID must match the client configured in Google Cloud Console.
+
+### Development
 
 ```dotenv
 GOOGLE_CLIENT_ID=your-google-oauth-web-client-id
-AUTH_FRONTEND_ORIGIN=https://your-frontend-domain.example
-CORS_ORIGINS=["https://your-frontend-domain.example"]
+AUTH_FRONTEND_ORIGIN=http://localhost:3000
+CORS_ORIGINS=["http://localhost:3000","https://trade-coral-ten.vercel.app"]
 ```
 
-Use the actual deployed frontend origin. Keep the Google client ID consistent with the OAuth Web application configured in Google Cloud Console.
+### Production
+
+```dotenv
+GOOGLE_CLIENT_ID=your-google-oauth-web-client-id
+AUTH_FRONTEND_ORIGIN=https://trade-coral-ten.vercel.app
+CORS_ORIGINS=["http://localhost:3000","https://trade-coral-ten.vercel.app"]
+```
+
+`AUTH_FRONTEND_ORIGIN` is the canonical frontend origin for the environment being deployed. `CORS_ORIGINS` is the allowlist and can include both development and production origins. Replace the production URL if your deployed frontend uses a different domain. If you use a separate development deployment, add its exact origin to `CORS_ORIGINS` and to Google Cloud's authorized JavaScript origins.
 
 In Google Cloud Console:
 
 1. Create or select an OAuth 2.0 Client ID of type **Web application**.
-2. Add the deployed frontend origin under **Authorized JavaScript origins** (and your local frontend origin for development).
-3. Set the client ID as `GOOGLE_CLIENT_ID` in the backend environment.
+2. Add `http://localhost:3000` and your production frontend origin under **Authorized JavaScript origins**.
+3. Set the resulting client ID as `GOOGLE_CLIENT_ID` in the backend environment for both development and production. Separate OAuth clients per environment are also supported; use the matching ID in each environment.
 4. Do not put a Google client secret in frontend variables or commit it to the repository.
 
 ## Existing sign-in flow
