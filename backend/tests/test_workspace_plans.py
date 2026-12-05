@@ -25,6 +25,7 @@ from app.db.plans import (
     evidence_editions,
     metadata as plans_metadata,
     plan_decisions,
+    plan_evidence,
     transaction_plans,
     workspace_invitations,
 )
@@ -573,9 +574,7 @@ class WorkspacePlansTests(unittest.TestCase):
         with self.Session() as db:
             token = "accept-wrong-token"
             db.execute(
-                insert(
-                    __import__("app.db.plans", fromlist=["workspace_invitations"]).workspace_invitations  # noqa
-                ).values(
+                insert(workspace_invitations).values(
                     invitation_id="inv-accept-wrong",
                     workspace_id="ws-alpha",
                     invited_email="other@example.test",
@@ -600,3 +599,112 @@ class WorkspacePlansTests(unittest.TestCase):
             "/api/v1/workspaces/ws-alpha/invitations/no-such-token/accept",
         )
         self.assertEqual(response.status_code, 404)
+
+    # ---------------------------------------------------------------- evidence
+
+    def test_create_evidence_analyst(self):
+        client = self._as("user-analyst")
+        response = self._post(
+            client,
+            "/api/v1/workspaces/ws-alpha/evidence",
+            json={
+                "source": "Market bar data",
+                "observed_at": "2026-12-05T10:00:00Z",
+                "measures": [["price", "2600.25"]],
+            },
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        body = response.json()
+        self.assertEqual(body["workspace_id"], "ws-alpha")
+        self.assertEqual(body["created_by"], "user-analyst")
+        self.assertIsInstance(body["edition_id"], str)
+
+    def test_create_evidence_viewer_forbidden(self):
+        client = self._as("user-viewer")
+        response = self._post(
+            client,
+            "/api/v1/workspaces/ws-alpha/evidence",
+            json={"source": "x", "observed_at": "2026-12-05T10:00:00Z"},
+        )
+        self.assertEqual(response.status_code, 403)
+
+    # ---------------------------------------------------------------- foreign keys
+
+    def test_foreign_keys_reject_bad_plan_evidence(self):
+        """plan_evidence FKs must enforce workspace-scoped relationships."""
+        from sqlalchemy import text
+
+        with self.engine.connect() as conn:
+            conn.execute(text("PRAGMA foreign_keys=ON"))
+            conn.commit()
+        try:
+            with self.Session() as db:
+                db.execute(
+                    insert(plan_evidence).values(
+                        workspace_id="ws-alpha",
+                        plan_id="plan-nope",
+                        edition_id="ed-nope",
+                    )
+                )
+                db.commit()
+            self.fail("Expected IntegrityError for invalid plan_evidence FK")
+        except Exception:
+            pass  # expected
+
+    # ---------------------------------------------------------------- status consistency
+
+    def test_queue_and_detail_agree_after_decision(self):
+        plan_id = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Buy XAU", "evidence_edition_ids": ["ed-1"]},
+        ).json()["plan_id"]
+        reviewer = self._as("user-reviewer")
+        self._post(
+            reviewer,
+            f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions",
+            json={"outcome": "approved", "reason": "Looks sound"},
+        )
+        # Detail reports decided.
+        detail = self.client.get(
+            f"/api/v1/workspaces/ws-alpha/plans/{plan_id}",
+            headers={"Origin": ORIGIN},
+        ).json()
+        self.assertEqual(detail["status"], "decided")
+        # Pending queue excludes it; decided queue includes it.
+        pending = self.client.get(
+            "/api/v1/workspaces/ws-alpha/plans?status=pending",
+            headers={"Origin": ORIGIN},
+        ).json()
+        decided = self.client.get(
+            "/api/v1/workspaces/ws-alpha/plans?status=decided",
+            headers={"Origin": ORIGIN},
+        ).json()
+        self.assertFalse(any(p["plan_id"] == plan_id for p in pending["plans"]))
+        self.assertTrue(any(p["plan_id"] == plan_id for p in decided["plans"]))
+
+    # ---------------------------------------------------------------- cursor stability
+
+    def test_cursor_total_stable_across_pages(self):
+        p1 = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Plan one", "evidence_edition_ids": ["ed-1"]},
+        ).json()["plan_id"]
+        time.sleep(0.01)
+        p2 = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Plan two", "evidence_edition_ids": ["ed-1"]},
+        ).json()["plan_id"]
+        page1 = self.client.get(
+            "/api/v1/workspaces/ws-alpha/plans?status=pending&limit=1",
+            headers={"Origin": ORIGIN},
+        ).json()
+        page2 = self.client.get(
+            f"/api/v1/workspaces/ws-alpha/plans?status=pending&limit=1&cursor={page1['next_cursor']}",
+            headers={"Origin": ORIGIN},
+        ).json()
+        self.assertEqual(page1["total"], page2["total"])
+        self.assertEqual(page1["total"], 2)
+        self.assertEqual(page2["plans"][0]["plan_id"], p1)

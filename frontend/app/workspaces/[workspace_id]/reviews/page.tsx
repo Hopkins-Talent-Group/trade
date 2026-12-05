@@ -1,5 +1,3 @@
-"use server";
-
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { backendOrigin } from "@/lib/backend-origin.mjs";
@@ -16,6 +14,7 @@ type PendingPlan = {
   submitted_at: string;
   summary: string;
   submitted_by: string;
+  evidence_edition_ids: string[];
 };
 type QueuePage = { plans: PendingPlan[]; total: number };
 
@@ -77,7 +76,11 @@ export default async function ReviewsPage({
                     </time>{" "}
                     by {plan.submitted_by}
                   </p>
-                  <DecisionForm workspaceId={workspace_id} planId={plan.plan_id} />
+                  <DecisionForm
+                    workspaceId={workspace_id}
+                    planId={plan.plan_id}
+                    evidence={plan.evidence_edition_ids}
+                  />
                 </div>
               </li>
             ))}

@@ -48,6 +48,10 @@ evidence_editions = Table(
     Column("workspace_id", String(36), nullable=False, index=True),
     Column("created_by", String(36), nullable=False),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
+    UniqueConstraint(
+        "workspace_id", "edition_id",
+        name="uq_evidence_edition_workspace_edition",
+    ),
 )
 
 transaction_plans = Table(
@@ -60,6 +64,10 @@ transaction_plans = Table(
     Column("status", String(20), nullable=False),
     Column("summary", Text, nullable=False),
     Column("payload", Text, nullable=False),
+    UniqueConstraint(
+        "workspace_id", "plan_id",
+        name="uq_transaction_plan_workspace_plan",
+    ),
     UniqueConstraint(
         "workspace_id", "plan_id", "submitted_by",
         name="uq_transaction_plan_workspace_plan_submitter",
