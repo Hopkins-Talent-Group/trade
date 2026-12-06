@@ -1,3 +1,5 @@
+import "server-only";
+
 const repository = "https://github.com/Hopkins-Talent-Group/trade/blob/dc294ffe157ff68ebed069924a802a59ffefb2da";
 
 export const reviewRecords = [
@@ -57,12 +59,3 @@ export const reviewRecords = [
 ];
 
 export type ReviewRecord = (typeof reviewRecords)[number];
-
-export function formatRecordDate(date: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(date + "T00:00:00Z"));
-}
