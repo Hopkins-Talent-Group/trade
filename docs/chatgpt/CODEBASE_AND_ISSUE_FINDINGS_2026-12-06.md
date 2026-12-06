@@ -172,3 +172,183 @@ A checklist item is complete only when all of the following exist:
 ## 6. Review limitations
 
 This review used the default-branch Git tree and selected source/document files, plus all issues returned for the repository. It did not execute the test suite, inspect every line of all 191 files, inspect every issue comment or PR review thread, audit secrets/deployed infrastructure, or independently validate trading performance. The issue inventory is complete only for the two issues returned by the repository issue searches at this timestamp. Re-run the inventory before using it as a release gate.
+
+
+---
+
+# Documentation-corpus synthesis addendum
+
+**Added:** 2026-12-07  
+**Purpose:** Incorporate the Deep Research synthesis of the repository's research, operating, portfolio, market-data, and execution documentation into the code-and-issue audit above.
+
+## 1. Coverage and evidence discipline
+
+The synthesis surfaced the following documentation paths under `docs/`:
+
+- `docs/OPERATING_PROTOCOL.md`
+- `docs/AI_QUANT_STRATEGY.md`
+- `docs/DATA_SOURCE_REGISTRY.md`
+- `docs/EVENT_LEDGER.md`
+- `docs/MARKET_OBSERVATION_TEMPLATE.md`
+- `docs/RESEARCH_FINDINGS_LOG.md`
+- `docs/PORTFOLIO_SNAPSHOT_TEMPLATE.md`
+- `docs/QUANT_TRADING_FULL_SWING_RESEARCH.md`
+- `docs/DIRECTIVE-002.md`
+- `docs/futures-simulation.md`
+- `docs/TRANSACTION_LEDGER_TEMPLATE.md`
+- `docs/ISSUE_REMEDIATION_PLAN.md`
+- `docs/chatgpt/CODEBASE_AND_ISSUE_FINDINGS_2026-12-06.md`
+
+**Important coverage qualification:** The Deep Research pass did not establish a reproducible, machine-generated listing of every Markdown file under `docs/`. The paths above are the documents surfaced in the research pass and prior repository inspection; they must not be represented as a verified exhaustive inventory. Nested or newly added Markdown files may be missing. Likewise, the repository issue review previously returned issues #1 and #2; the report's issue conclusions are scoped to those retrieved records, not a guarantee that no additional issue pages or comments exist. Before treating this report as a formal compliance attestation, rerun a recursive tree listing and paginate the complete issue and comment collections.
+
+This addendum deliberately separates:
+- **Observed implementation:** behavior supported by inspected source files.
+- **Documented intent:** requirements or workflows stated in Markdown.
+- **Inference/recommendation:** a proposed control or a risk implied by a mismatch.
+
+Some paths and symbol names mentioned in the Deep Research narrative (for example legacy `backend/routes/*`, `src/ai/*`, `src/brokers/*`, `trading_engine/*`, and particular test modules) were not verified against the inspected repository tree. They are therefore not used here as evidence. The source-of-truth implementation references remain the concrete paths in the main audit: `backend/app/api/v1/router.py`, `backend/app/core/security.py`, `backend/app/db/session.py`, `backend/app/api/v1/endpoints/workspace_plans.py`, `backend/app/db/plans.py`, `backend/app/tasks/data_tasks.py`, `backend/app/tasks/ai_tasks.py`, `backend/app/api/v1/endpoints/market.py`, `frontend/lib/api.ts`, `frontend/lib/access.ts`, `frontend/app/workspaces/[workspace_id]/reviews/decision-form.tsx`, `src/trading/risk/Manager.cpp`, and `src/trading/strategy/Engine.cpp`.
+
+## 2. Documentation inventory and role classification
+
+| Document | Primary role | Evidence/status interpretation | Main overlap or dependency |
+|---|---|---|---|
+| `OPERATING_PROTOCOL.md` | Research operating procedure | Governance/process guidance; workflow steps are not automatically enforced merely because they are documented | AI strategy, event ledger, observations, portfolio snapshots |
+| `AI_QUANT_STRATEGY.md` | AI-assisted research framework | Policy and intended decision architecture; distinguish proposed model behavior from the placeholder task implementation | Operating protocol, market observations, event ledger, human review |
+| `DATA_SOURCE_REGISTRY.md` | Provider and source reference | Data-source inventory; not itself proof that each source is connected, licensed, refreshed, or quality-checked | Market API, data tasks, provenance and instrument identity |
+| `EVENT_LEDGER.md` | Event capture template | Manual/research record unless a persisted event model and ingestion workflow are demonstrated | Operating protocol, macro data, market observations |
+| `MARKET_OBSERVATION_TEMPLATE.md` | Market-context capture template | Research template; a template does not establish a deterministic regime classifier | AI strategy, event ledger, market-data endpoints |
+| `RESEARCH_FINDINGS_LOG.md` | Research knowledge log | Mixed research evidence; literature claims and in-house empirical results need separate labels and reproducible references | Full swing research, backtests, strategy versioning |
+| `PORTFOLIO_SNAPSHOT_TEMPLATE.md` | Portfolio-state reporting template | Reporting contract/intended fields; compare each field to persisted, authoritative portfolio and fill data | Transaction ledger, risk manager, orders and executions |
+| `QUANT_TRADING_FULL_SWING_RESEARCH.md` | Quantitative research reference | Theory and methodology; not executable acceptance criteria without metrics, datasets, and tests | AI strategy, risk controls, validation methodology |
+| `DIRECTIVE-002.md` | USGOLD system/design directive | Design intent for offline/paper research and controlled human workflow; not evidence of a live broker integration | Instrument registry, simulator, risk, approval, execution boundary |
+| `futures-simulation.md` | Futures simulation design/procedure | Simulation specification; verify contract metadata, roll logic, fills, fees, and calendar coverage in code/tests | Futures engine, data provenance, risk and validation |
+| `TRANSACTION_LEDGER_TEMPLATE.md` | Trade/transaction record template | Intended audit record; reconcile against order, execution/fill, fee and cash mutation persistence | Portfolio snapshot, orders, executions, reconciliation |
+| `ISSUE_REMEDIATION_PLAN.md` | Remediation planning | Planning/status document; GitHub issue state and code/test evidence supersede stale checkboxes or prose | Issue #2, security, data, risk, CI |
+| This report | Engineering audit | Secondary synthesis; should remain dated and evidence-qualified | All documentation and implementation areas |
+
+### Required maintenance convention
+
+Every normative document should identify an owner, status, last-reviewed date, authoritative implementation contract, and verification evidence. Use explicit labels such as **Implemented**, **Partially implemented**, **Proposed**, **Research reference**, and **Historical**. Avoid verbs such as “supports”, “enforces”, “integrates”, or “reconciles” unless a concrete code path and test demonstrate the behavior.
+
+## 3. Cross-document synthesis
+
+### 3.1 Operating protocol and research lifecycle
+
+The operating protocol describes a recurring cycle of observation, event monitoring, research, evidence review, and portfolio decision-making. The AI strategy and market-observation documents provide analytical inputs; the event ledger captures catalysts; the findings log retains research outcomes.
+
+The repository has a workspace-scoped plan/evidence/review workflow, including plan submission and reviewer decisions. This is meaningful workflow infrastructure, but it should not be conflated with a fully automated quant-research lifecycle. In particular, a documented step is not a code-enforced gate unless the backend validates it and a test proves rejection of invalid transitions.
+
+**Recommendation:** Define a single lifecycle state machine and link every document's step to a persisted entity and transition. At minimum distinguish idea, data-ready, experiment-registered, backtest-complete, independently-reviewed, paper-approved, paper-running, suspended, and retired. Record actor, timestamp, rationale, input snapshot, code revision, and output artifact for every transition.
+
+**Acceptance evidence:** API tests prove illegal transitions are rejected; audit records identify the actor and immutable source artifacts; the UI cannot bypass server-side transition rules.
+
+### 3.2 Data-source registry, provenance, and instrument identity
+
+The data-source registry is a catalogue, not an ingestion guarantee. The event and observation templates depend on market and macro inputs being correctly identified, timestamped, and attributable. The main code audit found that current ingestion is bounded and partial; macro refresh support is not a complete historical-data platform.
+
+Instrument naming is a separate but coupled concern. Gold spot, a broker-specific gold product, and exchange-traded micro-gold futures are not interchangeable instruments. Likewise, futures root symbols and individual dated contracts require distinct identities. Aliases must never silently imply identical venue, currency, multiplier, session, settlement, or trading hours.
+
+**Recommendation:** Introduce a canonical instrument contract with immutable instrument ID, asset class, venue, currency, contract multiplier, tick size/value, trading calendar, timezone, session, expiry/roll rules, broker aliases, and source-specific symbols. Store market-data timestamps in UTC while retaining source timezone/session metadata. Record provider, retrieval time, event time, adjustment policy, units, and quality status.
+
+**Acceptance evidence:** Contract tests reject unknown aliases and incompatible units; fixtures demonstrate explicit mapping for each supported instrument; ingestion tests preserve event and retrieval timestamps; stale/missing data blocks downstream research or is visibly marked as degraded.
+
+### 3.3 Event ledger and market observations
+
+The event ledger and observation template have complementary roles but risk duplicating regime labels, directional views, and catalyst narratives. Keep raw event facts separate from analyst interpretation and measured market response. Do not let an AI-generated interpretation overwrite the source event.
+
+**Recommendation:** Define one shared schema for event identity and observation linkage. Store expected/actual values only where sourced; store analyst interpretation as a separately attributed version. Any impact score should include its calculation window, benchmark, and source data, rather than an unqualified subjective number.
+
+**Acceptance evidence:** A saved observation references the exact market-data snapshot and event IDs used; edits retain history; tests verify that an interpretation cannot mutate the raw event payload.
+
+### 3.4 Research findings and strategy validation
+
+The research findings log and full-swing research document mix theoretical background, external claims, and internal empirical findings. These must be separated because a literature result is not evidence that this repository's strategy has the same properties.
+
+The code audit found a baseline strategy and an illustrative cost model, not a complete reproducible, cost-aware walk-forward research framework. The strategy implementation also has a VWAP naming/semantics issue: the helper in `src/trading/strategy/Engine.cpp` computes typical price `(high + low + close) / 3`, which is not volume-weighted average price. A strategy comparing price to that helper is comparing against a typical-price proxy, not true VWAP.
+
+**Recommendation:** Every experiment should record hypothesis, trial count, parameter search space, data version, universe/instrument definition, train/validation/test periods, code commit, random seed, costs, slippage, and final metrics. Separate exploratory results from untouched out-of-sample results. Report uncertainty and multiple-testing/selection bias; do not adopt a universal Sharpe threshold without calibrating it to the strategy, sample, and risk mandate.
+
+**Acceptance evidence:** A clean checkout can reproduce a run from a manifest; tests cover no-lookahead boundaries and cost application; VWAP tests use volume-weighted fixtures and fail if typical price is substituted; reports include trial count and out-of-sample segmentation.
+
+### 3.5 Portfolio snapshot, transaction ledger, and risk accounting
+
+The portfolio snapshot template and transaction-ledger template should be treated as two views of one accounting model. The snapshot is a point-in-time state; the ledger is the event history that explains how the state changed. An order is an instruction, not a fill; a fill is an execution event, not necessarily a fully reconciled cash/position mutation.
+
+The repository contains order/execution-oriented structures, but the audit did not establish a complete broker-grade ledger with durable partial-fill, fee, correction, and reconciliation semantics. The illustrative in-memory order endpoint is not an authoritative portfolio book. Risk controls in `src/trading/risk/Manager.cpp` provide a foundation (daily loss, projected loss, trade count, kill switch and sizing), but their existence alone does not prove end-to-end enforcement across restart, partial fills, session boundaries, and aggregate portfolio exposure.
+
+**Recommendation:** Make immutable fill/transaction events the accounting source of truth. Derive positions, cash, realized/unrealized P&L, fees, and snapshots from those events. Add reconciliation against broker/simulator statements. Keep order intent, order state, fill events, and accounting postings distinct. Add portfolio-level limits in addition to per-trade sizing.
+
+**Acceptance evidence:** Deterministic tests cover multiple partial fills, duplicate/out-of-order events, cancel/replace, rejects, fees, corrections, restart/replay, session reset, and reconciliation mismatch. Snapshot totals reconcile exactly to the event ledger within explicit rounding rules.
+
+### 3.6 Human approval and execution boundary
+
+The directives emphasize human control and separation between research, paper simulation, and execution. The current workspace review UI and backend support review records, but a recorded review is not necessarily an execution authorization. The USGOLD workflow is offline paper simulation, not proof of live broker connectivity. Plan submission is research workflow, not order execution.
+
+**Recommendation:** Enforce mode boundaries server-side and at adapter construction: offline research, paper simulation, and live execution must be explicit, mutually exclusive modes. Default to offline/paper. Live mode should fail closed unless separately configured, authenticated, authorized, and explicitly approved. Bind approval to a specific immutable proposal version, instrument, size, risk snapshot, expiry, and execution mode; invalidate it if any material field changes.
+
+**Acceptance evidence:** Integration tests prove an unapproved, expired, modified, or wrong-mode proposal cannot reach an execution adapter; production configuration cannot silently enable live mode; audit logs capture approval and execution correlation IDs.
+
+### 3.7 Authentication and security
+
+The inspected bearer-token helper in `backend/app/core/security.py` is explicitly a placeholder, and the development configuration allows missing-token behavior for a development researcher path. Do not infer that all authentication is absent: the workspace flow also has session/cookie and membership checks. Conversely, do not infer that those checks protect every endpoint merely because they exist.
+
+**Recommendation:** Build an endpoint-by-endpoint authorization matrix. Identify session-authenticated routes, bearer-authenticated routes, development-only exceptions, role requirements, and execution-sensitive operations. Fail closed outside local development. Validate issuer, audience, expiry, signature, key rotation, CSRF protections where cookie auth is used, and workspace membership on every scoped resource.
+
+**Acceptance evidence:** Automated tests cover unauthenticated, wrong-role, cross-workspace, expired-token, invalid-signature, and development-bypass attempts for every sensitive route. Deployment checks reject unsafe debug settings.
+
+### 3.8 Operations, deployment, testing, and CI
+
+The operating and directive documents imply recurring operational controls, but documentation does not prove they are automated. The repository contains CI workflows for multiple components; the prior audit did not execute them, and no green build should be inferred from workflow presence. Nor does a configured workflow prove coverage of the critical cross-layer paths.
+
+**Recommendation:** Publish a runbook for environment configuration, migrations, backup/restore, data-provider outages, task queue recovery, observability, incident response, and safe shutdown. Add an end-to-end paper simulation job to CI, plus security and dependency checks. Treat deployment configuration and operational secrets separately from checked-in examples.
+
+**Acceptance evidence:** CI run URLs and commit SHAs are recorded; restore drills are timed and verified; simulated provider/task failures produce observable alerts; a paper-trading integration test exercises data-to-signal-to-review-to-simulation-to-ledger reconciliation.
+
+## 4. Prioritized remediation roadmap
+
+| Priority | Remediation | Why it matters | Definition of done |
+|---|---|---|---|
+| P0 | Close authentication and authorization gaps | Prevent unauthorized access and unsafe environment bypasses | Endpoint matrix; fail-closed production config; comprehensive 401/403 and cross-workspace tests |
+| P0 | Enforce research/paper/live mode boundary and human approval | Prevent research artifacts from becoming executable orders without authorization | Immutable approval binding; explicit mode checks; negative integration tests at adapter boundary |
+| P1 | Canonical instrument and market-data contracts | Prevent symbol, unit, venue, contract, and timestamp mismatches | Registry plus alias/metadata tests; UTC provenance; quality and staleness gates |
+| P1 | Correct VWAP semantics | Avoid a strategy signal being mislabeled or computed incorrectly | True volume-weighted calculation or rename to typical price; fixtures and regression tests |
+| P1 | Durable transaction/fill ledger and reconciliation | Establish trustworthy portfolio and P&L state | Immutable fill events, accounting postings, replay, broker/simulator reconciliation tests |
+| P1 | End-to-end risk enforcement | Ensure limits survive fills, restarts, and aggregate exposure | Restart/partial-fill/session-reset and portfolio-level limit tests |
+| P2 | Reproducible research manifests and validation | Reduce lookahead, selection bias, and irreproducible results | Versioned datasets/code/parameters/costs/trial counts and reproducible out-of-sample reports |
+| P2 | Unify event and observation schemas | Reduce duplicate and inconsistent research state | Shared schema, version history, immutable source facts and linked interpretations |
+| P2 | Operational runbooks and recovery evidence | Make failures diagnosable and recoverable | Documented restore drill, alerting tests, task recovery and safe shutdown |
+| P3 | Documentation ownership and lifecycle labels | Prevent plans/templates from being mistaken for implemented controls | Every normative doc has owner, status, review date, code/test links |
+
+## 5. GitHub issue reconciliation
+
+The prior repository issue retrieval returned:
+
+- **Issue #1 — BSM research review:** closed. Closure should be interpreted narrowly as completion of that research-review task. It is not evidence that a full production Black–Scholes calculator, volatility surface, or delta-hedging subsystem exists unless such implementation and tests are independently located.
+- **Issue #2 — four-week research sprint:** open. It remains an umbrella for the research plan. The code/documentation gaps in this report should be translated into independently testable tasks rather than silently treated as complete because a document was written.
+
+The previous audit appended a codebase implementation review to issue #2. This addendum does not change issue state. Issue completeness is limited to the issue records retrieved in the earlier review; a fresh paginated issues-and-comments audit is required before claiming repository-wide exhaustive issue coverage.
+
+## 6. Corrections to unsafe or unsupported interpretations
+
+The following interpretations should not be repeated as established facts without fresh source verification:
+
+1. A path mentioned in a research narrative is not proof the path exists. In particular, legacy-looking paths and symbol names listed in the research narrative were not validated and are excluded as evidence here.
+2. A template is not a persisted schema; a design directive is not an implemented integration; a workflow file is not proof of a successful CI run.
+3. A human-review record is not equivalent to an enforced authorization gate.
+4. A simulator is not a live broker adapter; an order intent is not a fill; an open order is not a position.
+5. A typical-price calculation is not VWAP.
+6. A closed research-review issue is not blanket acceptance of all related software implementation.
+7. No test, security audit, trading-performance result, deployment drill, or complete repository-wide docs/issues enumeration is claimed by this addendum.
+
+## 7. Recommended next audit pass
+
+To convert this synthesis into a fully exhaustive governance baseline:
+
+1. Enumerate the current `main` tree recursively and filter all case-insensitive `*.md` paths under `docs/`; compare that list to the inventory above.
+2. Fetch every listed Markdown file in full and record its blob SHA and last commit metadata.
+3. Retrieve open and closed issues with pagination; fetch every issue's comments and linked PRs/commits; reconcile status against code and test evidence.
+4. For each implementation claim, locate the concrete function/model/route and at least one test. Mark missing evidence as **unverified**, not implemented.
+5. Run the repository's documented CI/test commands and record exact commit SHA, command, environment, exit status, and workflow URL. Do not retrofit a green status from configuration alone.
+6. Review security and deployment configuration separately; do not treat this documentation synthesis as a penetration test or production readiness approval.
+
+**Overall assessment:** The repository has useful research governance documents and a substantial workspace review foundation, but the documentation corpus describes a broader operating and trading-control system than the implementation evidence currently establishes. The engineering priority is to turn the highest-risk promises—authentication, mode separation, instrument/data contracts, accounting, and risk enforcement—into explicit server-side contracts with negative tests and auditable evidence. Keep research guidance, proposals, and implemented controls visibly distinct.
