@@ -169,7 +169,24 @@ Before deployment:
 
 Rollback if valid sign-in regresses, invalid credentials are accepted, sensitive values appear in logs, or unrelated application behavior is affected. Restore the previous application revision/configuration and verify health and the prior authentication behavior.
 
-## 4. Production acceptance checklist
+## 4. Findings carried forward from PR #24 review
+
+The PR #24 review identified a specific Google-authentication test-coverage gap that this plan must close. The PR adds an endpoint authorization inventory and tests that compare it with OpenAPI and enforce researcher-role access. Those tests do **not** exercise the Google credential-verification implementation.
+
+Accordingly:
+
+- Do not treat PR #24's reported backend test totals, or a passing authorization-matrix test, as evidence that Google Sign-In works or that the production 503 is fixed.
+- Preserve the documented route contract: `POST /api/v1/auth/google/challenge` may be public when Google sign-in is configured; `POST /api/v1/auth/google` must validate both the Google ID token and its matching one-time challenge.
+- Add focused backend tests for valid and invalid ID tokens; signature, audience, issuer, expiry, and nonce validation; missing, expired, and replayed challenge cookies; and successful session creation.
+- Assert failure classification: JWKS/network/key-service unavailability produces a sanitized 503; invalid credentials or claims produce 401. Unexpected programming errors must not be silently relabelled as authentication failures.
+- Test cookie attributes and challenge consumption, and verify diagnostics never contain ID tokens, cookies, nonce values, authorization headers, or secrets.
+- Keep production-worker verification separate from CLI diagnostics. A successful CLI JWKS request does not establish that the running web worker uses the same interpreter, virtualenv, dependencies, source revision, settings, or network path.
+
+The broader PR #24 findings about development-auth opt-in, VWAP semantics, and fixture provenance are separate work items. They should be tracked and fixed in their owning code/docs, but they are not evidence for or causes of the Google 503 unless a reproducible link is established.
+
+**Exit condition:** Dedicated Google-auth tests pass in the owning backend repository, and the deployed worker completes a verified browser sign-in with request-correlated, sanitized logs. Until then, the root cause and production fix remain unconfirmed.
+
+## 5. Production acceptance checklist
 
 - [ ] Challenge endpoint returns 200 and sets the expected secure HttpOnly challenge cookie.
 - [ ] Browser posts credential to the correct verification endpoint with credentials and challenge cookie.
@@ -184,7 +201,7 @@ Rollback if valid sign-in regresses, invalid credentials are accepted, sensitive
 - [ ] Automated tests cover verifier mapping, nonce/cookie handling, and frontend initialization where feasible.
 - [ ] Deployment verification and rollback steps are recorded.
 
-## 5. Operational safety constraints
+## 6. Operational safety constraints
 
 - Read production configuration and database state without mutation during diagnosis.
 - Do not paste secrets, ID tokens, authorization headers, cookies, nonce values, or full environment dumps into terminal transcripts, issue comments, or documentation.
@@ -193,7 +210,7 @@ Rollback if valid sign-in regresses, invalid credentials are accepted, sensitive
 - Do not interpret a healthy health endpoint or successful CLI JWKS request as proof that the worker's credential-verification path is healthy.
 - Keep frontend GIS/popup warnings separate from the backend 503 unless a reproducible causal chain is established.
 
-## 6. Evidence and change log
+## 7. Evidence and change log
 
 Update this section as work proceeds. Every new finding should include timestamp/timezone, environment (CLI/worker/browser), application revision, exact operation, sanitized result, and whether it is confirmed or a hypothesis.
 
@@ -201,7 +218,7 @@ Update this section as work proceeds. Every new finding should include timestamp
 |---|---|---|---|
 | 2026-12-08 | Production browser/API and PythonAnywhere CLI | Challenge succeeds; credential verification returns 503; CLI JWKS retrieval succeeds; worker traceback/configuration still missing | Investigation baseline |
 
-## 7. References
+## 8. References
 
 - [Upstream implementation issue #25](https://github.com/vitrixLab/trade/issues/25)
 - [Downstream tracking issue #18](https://github.com/Hopkins-Talent-Group/trade/issues/18)
