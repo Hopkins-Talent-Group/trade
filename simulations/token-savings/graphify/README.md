@@ -27,7 +27,7 @@ command = "<arm>/graphify/venv/bin/graphify-mcp"
 args = ["--graph", "<arm>/graphify/repo/graphify-out/graph.json"]
 ```
 
-Verified exposed tools (14): `query_graph`, `affected`, `shortest_path`,
+Verified exposed tools (13): `query_graph`, `affected`, `shortest_path`,
 `get_node`, `get_neighbors`, `get_community`, `god_nodes`, `get_section`,
 `graph_stats`, `import_cycles`, `list_prs`, `get_pr_impact`, `triage_prs`.
 

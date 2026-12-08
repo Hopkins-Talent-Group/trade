@@ -12,8 +12,8 @@
 graphify-out/
 *.index
 *.log
-*.jsonl
+/*/*.jsonl
 *.err
 *-last-message.md
 tools-check*.md
-smoke*
+smoke*.md

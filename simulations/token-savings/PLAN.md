@@ -32,7 +32,9 @@ Treat those as the hypothesis, not the result.
    `cp -a <repo> simulations/token-savings/<arm>/repo` (gitignored), or a
    `git worktree add` outside the repo. Never share one tree between arms.
 4. Same task prompt, verbatim, pasted from the task list below.
-5. 3 runs per task per arm, report the median. Discard runs where the tool errored.
+5. 3 runs per task per arm, report the median. Record failed runs with their
+   exit status and report the failure rate; only exclude failures from the
+   median when that is stated explicitly.
 6. No mid-run hints from a human. If the agent fails, that is a result.
 7. Warm-up run per arm is discarded (index build must not count as savings).
 
@@ -68,6 +70,16 @@ Report output tokens separately from total tokens; they move differently.
 3. Repeat for each tool arm.
 4. Compute medians and savings %; fill the summary in `README.md`.
 5. Keep the arm if quality >= baseline - 1 point and median savings > 0.
+
+## Isolation boundary
+
+`run_arm.sh` runs Codex with `--dangerously-bypass-approvals-and-sandbox`
+(no approvals, no sandbox) under a timeout (`RUN_TIMEOUT`, default 1800 s).
+Each run happens in a disposable, gitignored copy of the repo with a
+per-arm `CODEX_HOME` containing only `auth.json` and `config.toml`.
+Network access is required for the model API and the MCP server.
+Do not run arms on a machine holding credentials you would not expose to a
+fully autonomous agent; use a container or VM when in doubt.
 
 ## Out of scope
 

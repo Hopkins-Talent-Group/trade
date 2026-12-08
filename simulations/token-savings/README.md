@@ -34,7 +34,7 @@ task T1 ("trace replay command to fill ledger"), repo copy at `HEAD`.
 |---|---|---|---|---|---|---|---|---|
 | baseline | 98,071 | 78,080 | 1,439 | 99,510 | 3 | – | 0% | 0% |
 | repowise | – | – | – | – | – | – | BLOCKED | – |
-| serena | 175,991 | 156,672 | 1,675 | 177,666 | 6 | 2 | +16.4% | +78.5% |
+| serena | 175,991 | 156,672 | 1,675 | 177,666 | 6 | 1 | +16.4% | +78.5% |
 | codegraph | 98,361 | 80,768 | 1,712 | 100,073 | 3 | 0 | +19.0% | +0.6% |
 | graphify | 157,361 | 131,200 | 1,630 | 158,991 | 4 | 0 | +13.3% | +59.8% |
 
@@ -66,5 +66,7 @@ and Graphify. n=1: treat quality as a tie, not a ranking.
 - [x] Arm setup: serena, codegraph, graphify wired into Codex MCP
 - [ ] repowise arm (blocked: tree-sitter-gdscript build fails on aarch64)
 - [x] Pilot runs (T1 x1 per arm)
+- [x] Harness hardened: strict JSONL collection, recorded provenance,
+      multi-line prompts, idempotent run ids, unit tests
 - [ ] Full runs (T1-T5 x3 per arm) with always-on instructions
 - [ ] Summary filled, decision recorded
