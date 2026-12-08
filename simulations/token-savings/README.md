@@ -64,6 +64,7 @@ and Graphify. n=1: treat quality as a tie, not a ranking.
 
 - [x] Arm setup: serena, codegraph, graphify wired into Codex MCP
 - [x] Pilot runs (T1 x1 per arm)
+- [x] T1 validation batch (runs 2-4 per arm; `analyze.py` for median/IQR/p95)
 - [x] Harness hardened: strict JSONL collection, recorded provenance,
       multi-line prompts, idempotent run ids, unit tests
 - [ ] Full runs (T1-T5 x3 per arm) with always-on instructions
