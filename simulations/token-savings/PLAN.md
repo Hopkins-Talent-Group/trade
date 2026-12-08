@@ -8,13 +8,12 @@ Tools under test (one arm each):
 | Arm | Tool | Kind |
 |---|---|---|
 | `baseline` | none (bare Codex) | reference |
-| `repowise` | repowise | code graph / context |
 | `codegraph` | CodeGraph | code graph |
 | `serena` | Serena | semantic code toolkit (MCP) |
 | `graphify` | Graphify | corpus graph |
 
 Published head-to-head numbers (Codex, Django tasks) to try to reproduce:
-repowise -31.6%, CodeGraph -24.4%, Serena -14.8%, Graphify -8.9% output tokens.
+CodeGraph -24.4%, Serena -14.8%, Graphify -8.9% output tokens.
 Treat those as the hypothesis, not the result.
 
 ## Pilot configuration (2026-12-08)
@@ -22,7 +21,6 @@ Treat those as the hypothesis, not the result.
 - `codex-cli 0.172.0`, model `gpt-6.2-astra`, reasoning effort `medium`
 - One run of T1 per arm (baseline, serena, codegraph, graphify)
 - Per-arm `CODEX_HOME` with only `auth.json` + `config.toml` (MCP server entry)
-- repowise arm blocked: `tree-sitter-gdscript` fails to build on aarch64
 
 ## Fairness rules
 
@@ -49,6 +47,8 @@ Capture per run from Codex session output (`codex exec --json ...`, usage fields
 
 Savings % = (baseline median - arm median) / baseline median, per token type.
 Report output tokens separately from total tokens; they move differently.
+Report median, IQR and p95 per arm (`analyze.py`). With fewer than ~20 runs
+p95 is close to the maximum, so treat it as a smoke number until then.
 
 ## Task list (fixed prompts, this repo)
 
@@ -68,7 +68,8 @@ Report output tokens separately from total tokens; they move differently.
 1. Fill in each arm README (version, install, Codex hookup).
 2. Run baseline for T1-T5, 3x each; record in `results.csv`.
 3. Repeat for each tool arm.
-4. Compute medians and savings %; fill the summary in `README.md`.
+4. Compute medians, IQR, p95 and savings % (`analyze.py`); fill the summary in
+   `README.md`.
 5. Keep the arm if quality >= baseline - 1 point and median savings > 0.
 
 ## Isolation boundary

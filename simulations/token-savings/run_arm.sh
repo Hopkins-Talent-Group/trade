@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run one task in one arm: ./run_arm.sh <arm> <task_id> [run_id]
-# arm: baseline | repowise | codegraph | serena | graphify
+# arm: baseline | codegraph | serena | graphify
 # Requires: Codex logged in, arm set up per README, repo copy in <arm>/repo.
 # Env: MODEL, REASONING_EFFORT, RUN_TIMEOUT (seconds),
 #      FORCE=1 to overwrite an existing run id.
@@ -19,7 +19,6 @@ FORCE=${FORCE:-0}
 # Update the version here (and in <arm>/README.md) when an arm is upgraded.
 case "$ARM" in
   baseline)  ARM_DIR=${BASELINE_DIR:-/tmp/opencode/trade-baseline}; DEFAULT_TOOL_VERSION=none ;;
-  repowise)  ARM_DIR=$HERE/repowise;                                DEFAULT_TOOL_VERSION=0.63.0 ;;
   codegraph) ARM_DIR=$HERE/codegraph;                               DEFAULT_TOOL_VERSION=1.6.7 ;;
   serena)    ARM_DIR=$HERE/serena;                                  DEFAULT_TOOL_VERSION=2.1.0-048c9e64 ;;
   graphify)  ARM_DIR=$HERE/graphify;                                DEFAULT_TOOL_VERSION=0.9.128 ;;

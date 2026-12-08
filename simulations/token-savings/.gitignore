@@ -1,4 +1,5 @@
 # Repo copies, tool indexes and run scratch per arm - never commit these
+__pycache__/
 */repo/
 */scratch/
 */runs/
@@ -8,7 +9,6 @@
 .serena/
 .graphify/
 .codegraph/
-.repowise/
 graphify-out/
 *.index
 *.log
