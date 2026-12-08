@@ -1,0 +1,19 @@
+# Repo copies, tool indexes and run scratch per arm - never commit these
+*/repo/
+*/scratch/
+*/runs/
+*/venv/
+*/codex-home/
+*/npm/
+.serena/
+.graphify/
+.codegraph/
+.repowise/
+graphify-out/
+*.index
+*.log
+*.jsonl
+*.err
+*-last-message.md
+tools-check*.md
+smoke*

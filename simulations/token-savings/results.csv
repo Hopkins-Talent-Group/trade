@@ -1,0 +1,5 @@
+date,arm,tool_version,codex_version,model,task_id,run,input_tokens,cached_input_tokens,output_tokens,reasoning_tokens,total_tokens,tool_calls,turns,wall_time_s,correctness_1_5,notes
+2026-12-08,baseline,,,gpt-6.2-astra,T1,1,98071,78080,1439,0,99510,3,1,,,"items={""agent_message"": 2, ""command_execution"": 3}"
+2026-12-08,serena,,,gpt-6.2-astra,T1,1,175991,156672,1675,0,177666,6,1,,,"items={""agent_message"": 2, ""command_execution"": 5, ""mcp_tool_call"": 1}"
+2026-12-08,codegraph,,,gpt-6.2-astra,T1,1,98361,80768,1712,0,100073,3,1,,,"items={""agent_message"": 2, ""command_execution"": 3}"
+2026-12-08,graphify,,,gpt-6.2-astra,T1,1,157361,131200,1630,0,158991,4,1,,,"items={""agent_message"": 2, ""command_execution"": 4}"
