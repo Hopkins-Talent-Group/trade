@@ -9,6 +9,8 @@ Research-first trading analysis workspace with AI-assisted signal generation, hu
 - All trade actions require explicit human approval.
 - `/api/v1/transaction-plans` submits plans for human review — it does not execute.
 
+The Directive 002 spot-gold module runs as a local Python CLI. It consumes a signal and a scenario containing a paper account snapshot, quotes and replay events. It emits a sizing decision and simulated fills. Broker connectivity and durable multi-order reconciliation are later milestones. [Directive 002](docs/DIRECTIVE-002.md) · [Simulator](backend/app/gold_paper.py)
+
 ---
 
 ## Tech Stack
