@@ -1,137 +1,68 @@
-# AI-Powered Bot Trading Architecture
+# Trade system architecture
 
-## Overview
+This is the architecture entry point for [issue #33](https://github.com/vitrixLab/trade/issues/33). The source baseline is [`main` at `dae07d3`](https://github.com/vitrixLab/trade/commit/dae07d3f2844b0b4db8aab67d23821a336d6420e). Trade supports market research, offline replay, and human review of transaction plans. A recorded approval does not place an order. The [operating protocol](docs/OPERATING_PROTOCOL.md) defines the human decision boundary.
 
-Research-first trading analysis workspace with AI-assisted signal generation, human-in-the-loop trade approval, and a modern web frontend. Built on top of the existing `vitrixLab/trade` C++20 engine and OpenAPI contract.
+- [Request routing, identity, and API inventory](docs/database/request-flows.md)
+- [Data stores, tenant boundaries, migration, and evidence register](docs/database/data-architecture.md)
+- [Proposed multi-tenant database design](docs/saas/multi-tenant-database.md) and [readiness PR #32](https://github.com/vitrixLab/trade/pull/32)
+- [PythonAnywhere deployment](docs/pythonanywhere/deployment.md), [Vercel and optional VPS profile](docs/vercel/deployment-report.md), and [SQLite incident evidence](docs/google/GOOGLE_SIGN_IN_SQLITE_LOCK_DIAGNOSTIC_REPORT.md)
 
-**Core constraint (from repository posture):**
-- Research-only. No autonomous order placement, modification, or cancellation.
-- All trade actions require explicit human approval.
-- `/api/v1/transaction-plans` submits plans for human review — it does not execute.
+## System context
 
-The Directive 002 spot-gold module runs as a local Python CLI. It consumes a signal and a scenario containing a paper account snapshot, quotes and replay events. It emits a sizing decision and simulated fills. Broker connectivity and durable multi-order reconciliation are later milestones. [Directive 002](docs/DIRECTIVE-002.md) · [Simulator](backend/app/gold_paper.py)
+The solid paths below are implemented in the baseline. Dotted paths use optional task configuration. The diagram describes component relationships, with deployment evidence recorded in the data architecture.
 
----
-
-## Tech Stack
-
-| Layer | Technology | Purpose |
-|-------|-----------|---------|
-| **Frontend** | Next.js 14 (App Router), TypeScript, Tailwind CSS | Dashboard, approval queue, AI chat |
-| **API** | FastAPI (Python 3.11) | REST + WebSocket, OpenAPI 3.1 |
-| **C++ Engine** | C++20 (existing) | Risk math, regime filtering, entry validation, RR calc |
-| **AI** | LangChain + OpenAI/Anthropic | Research summarization, signal gen, memo drafting |
-| **Database** | PostgreSQL + TimescaleDB | Positions, orders, transactions, research findings |
-| **Cache/Queue** | Redis | Session cache, Celery task queue, WebSocket pub/sub |
-| **Task Worker** | Celery (Python) | Async AI jobs, data ingestion, backtest runs |
-| **Container** | Docker + Docker Compose | Local dev and deployment |
-
----
-
-## Directory Layout (new)
-
-```
-trade/
-├── docs/                          # existing research docs
-├── schemas/                       # existing JSON schemas
-├── api/
-│   └── openapi.yaml               # existing OpenAPI contract (+ transaction endpoints)
-├── backend/                       # NEW: FastAPI application
-│   ├── app/
-│   │   ├── main.py
-│   │   ├── api/
-│   │   │   ├── v1/
-│   │   │   │   ├── endpoints/
-│   │   │   │   │   ├── transactions.py
-│   │   │   │   │   ├── orders.py
-│   │   │   │   │   ├── positions.py
-│   │   │   │   │   ├── transaction_plans.py
-│   │   │   │   │   ├── ai_research.py
-│   │   │   │   │   └── health.py
-│   │   │   │   └── router.py
-│   │   ├── core/
-│   │   │   ├── config.py
-│   │   │   └── security.py
-│   │   ├── services/
-│   │   │   ├── ai_service.py
-│   │   │   ├── market_data.py
-│   │   │   └── cpp_engine_bridge.py
-│   │   ├── db/
-│   │   │   ├── session.py
-│   │   │   └── models.py
-│   │   └── schemas/
-│   │       └── (Pydantic models)
-│   ├── requirements.txt
-│   └── Dockerfile
-├── frontend/                      # NEW: Next.js application
-│   ├── app/
-│   │   ├── page.tsx
-│   │   ├── layout.tsx
-│   │   ├── dashboard/
-│   │   ├── approvals/
-│   │   ├── research/
-│   │   └── ai-chat/
-│   ├── components/
-│   ├── lib/
-│   ├── package.json
-│   └── Dockerfile
-├── cpp_engine/                    # existing C++20 source (include/, src/)
-├── tests/                         # existing GoogleTest suite
-├── config/
-│   └── data-providers.example.json
-├── docker-compose.yml             # NEW: service orchestration
-├── .env.example                   # NEW: environment variables
-└── ARCHITECTURE.md                # this file
+```mermaid
+flowchart LR
+    User["Researcher or reviewer"] --> Trade["Trade web application"]
+    User --> Google["Google Identity Services"]
+    Google -->|"ID token callback"| Trade
+    Client["Research API client"] -->|"Bearer credential"| Trade
+    Trade -->|"Verification keys"| Google
+    Trade -->|"Market requests"| Providers["Market-data providers"]
+    Trade -.->|"Optional futures replay task"| Replay["C++ replay on research worker"]
 ```
 
----
+## Containers and routing
 
-## API Endpoints (existing + new AI)
+```mermaid
+flowchart LR
+    Browser["Browser"]
+    Client["Direct API client"]
+    subgraph Web["Next.js · Vercel profile"]
+        Pages["Pages and server rendering"]
+        Proxy["Versioned API rewrites"]
+        Prices["Market prices route handler"]
+        Local["Local collection file handler"]
+    end
+    subgraph ApiHost["FastAPI · PythonAnywhere profile or optional VPS"]
+        API["Account, workspace, research and market APIs"]
+        DB["Application relational store"]
+        Snapshot["Collector snapshot"]
+        Collector["Manual collector or VPS collector service"]
+        MarketDB["Collector SQLite store"]
+        API --> DB
+        API --> Snapshot
+        Collector --> MarketDB
+        Collector --> Snapshot
+    end
+    Providers["Market-data providers"]
+    LocalFile["Local collector snapshot"]
+    Browser -->|"Pages"| Pages
+    Browser -->|"Same-origin versioned requests and configured collection rewrite"| Proxy
+    Browser -->|"Prices"| Prices
+    Browser -->|"Collection without configured rewrite"| Local
+    Local --> LocalFile
+    Pages -->|"Server session and review requests"| API
+    Proxy --> API
+    Client -->|"Separate API origin"| API
+    Prices --> Providers
+    Collector --> Providers
+```
 
-### Existing (research-only, read-only)
+Next.js owns rendering, page-access decisions, proxy routing, and public market handlers. FastAPI owns sessions, workspace authorization, validation, and durable application writes. A separate backend-for-frontend (BFF) service is absent at this baseline. The current Next.js boundary supports these callers. Revisit that decision if a documented routing, orchestration, or trust requirement warrants a separate service. [Next.js configuration](frontend/next.config.js) · [FastAPI router](backend/app/api/v1/router.py)
 
-| Endpoint | Method | Purpose |
-|----------|--------|---------|
-| `/api/v1/instruments` | GET | List verified instruments |
-| `/api/v1/market/bars` | GET | OHLCV bars |
-| `/api/v1/macro/observations` | GET | Macro observations |
-| `/api/v1/events` | GET | Financial events |
-| `/api/v1/portfolio/snapshots` | GET | Portfolio snapshots |
-| `/api/v1/research/findings` | GET | Research findings |
-| `/api/v1/transactions` | GET | Transaction ledger |
-| `/api/v1/orders` | GET | Order status (read-only) |
-| `/api/v1/positions` | GET | Position state |
-| `/api/v1/transaction-plans` | POST | Submit plan for human review |
+The PythonAnywhere profile uses a SQLite initializer and manual collection. The VPS guide provides an optional PostgreSQL configuration and a collector service. Celery task definitions and Redis broker and result settings exist in source. The PythonAnywhere free profile excludes them. Deployment outside that profile and the effective application database of the live worker need separate verification. [Worker code](backend/app/worker.py) · [Profile details](docs/pythonanywhere/deployment.md)
 
-### New (AI-powered)
+## Earlier design material
 
-| Endpoint | Method | Purpose |
-|----------|--------|---------|
-| `/api/v1/ai/research` | POST | AI-generated research memo draft |
-| `/api/v1/ai/signal` | POST | AI-assisted signal generation (human review required) |
-| `/api/v1/ai/summarize` | POST | Summarize news/events into findings |
-| `/api/v1/ai/chat` | POST | Conversational research assistant |
-| `/api/v1/ai/backtest` | POST | Trigger async backtest job |
-| `ws:///api/v1/stream/market` | WebSocket | Real-time market data stream |
-
----
-
-## Security Boundaries (enforced)
-
-- **No broker credentials in repo.** Use environment variables / secret manager.
-- **No API keys committed.** `.env.example` only.
-- **No autonomous execution.** `/api/v1/transaction-plans` is plan submission only; execution is a separate, human-gated step outside this repo's scope.
-- **All AI outputs labeled.** FACT / ESTIMATE / HYPOTHESIS / MODEL OUTPUT / UNKNOWN per `docs/AI_QUANT_STRATEGY.md`.
-- **Human approval required.** Every trade action passes through the approval queue before any external broker interaction.
-
----
-
-## Next Steps
-
-1. Create `backend/` FastAPI scaffold
-2. Create `frontend/` Next.js scaffold
-3. Create `docker-compose.yml` and `.env.example`
-4. Wire C++ engine bridge (via ctypes/FFI or subprocess)
-5. Implement AI research endpoints
-
----
+The earlier architecture draft included TimescaleDB, Redis-backed web sessions, WebSocket streaming, Docker Compose, and an async backtest HTTP endpoint. These are absent from the inspected implementation and deployment profiles. Current sessions persist through SQLAlchemy. Replay is available through the [offline C++ guide](docs/futures-simulation.md) and an optional [Celery task](backend/app/tasks/ai_tasks.py). Directive 002 spot gold uses an [offline Python simulator](backend/app/gold_paper.py). Compare shipped FastAPI routes against its generated OpenAPI at `/api/v1/openapi.json`. The repository's [research contract](api/openapi.yaml) also describes broader interfaces and has a separate scope.
