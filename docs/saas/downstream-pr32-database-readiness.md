@@ -1,0 +1,19 @@
+# Upstream architecture and database readiness sync
+
+This record connects downstream work to the architecture and readiness documents merged into `vitrixLab/trade` at `6e6821c`. The architecture describes the upstream Next.js and FastAPI application. Downstream `main` at `f04cf45` has a different set of frontend routes and database modules. Use the upstream files for the upstream system, and verify this fork's source and runtime before applying those assumptions here. [Downstream baseline](https://github.com/Hopkins-Talent-Group/trade/commit/f04cf45a68c8be987248ec0bc0723c1aaafffc63) · [Upstream baseline](https://github.com/vitrixLab/trade/commit/6e6821c2b5154b82999fd5df190537bc7fca944e)
+
+## Canonical references
+
+| Merged upstream work | Reference |
+| --- | --- |
+| Database readiness, evidence classification, and rollout gates | [Upstream PR #32](https://github.com/vitrixLab/trade/pull/32) · [Readiness assessment](https://github.com/vitrixLab/trade/blob/6e6821c2b5154b82999fd5df190537bc7fca944e/docs/database/multitenancy/database-readiness.md) · [Research findings](https://github.com/vitrixLab/trade/blob/6e6821c2b5154b82999fd5df190537bc7fca944e/docs/database/multitenancy/researched-findings.md) · [Integration plan](https://github.com/vitrixLab/trade/blob/6e6821c2b5154b82999fd5df190537bc7fca944e/docs/database/multitenancy/integration-plan.md) |
+| System architecture, request and identity boundaries, data stores, and six editable diagrams | [Upstream PR #34](https://github.com/vitrixLab/trade/pull/34) · [System architecture](https://github.com/vitrixLab/trade/blob/6e6821c2b5154b82999fd5df190537bc7fca944e/ARCHITECTURE.md) · [Request flows](https://github.com/vitrixLab/trade/blob/6e6821c2b5154b82999fd5df190537bc7fca944e/docs/database/request-flows.md) · [Data architecture](https://github.com/vitrixLab/trade/blob/6e6821c2b5154b82999fd5df190537bc7fca944e/docs/database/data-architecture.md) |
+
+The [integration run on merged upstream `main`](https://github.com/vitrixLab/trade/actions/runs/48691620436) passed the backend, C++/Python, and Chromium suites. The backend job used temporary SQLite. PR #34 also recorded six diagram renders and checked its route and table inventories against source. Live database identity, PostgreSQL tenant isolation, and a production recovery rehearsal remain pending.
+
+## Downstream coordination
+
+- [Downstream sprint issue #2](https://github.com/Hopkins-Talent-Group/trade/issues/2) can use these references for the architecture documentation milestone. [Upstream issue #33](https://github.com/vitrixLab/trade/issues/33) tracks delivery of the architecture reference.
+- The [upstream integration plan](https://github.com/vitrixLab/trade/blob/6e6821c2b5154b82999fd5df190537bc7fca944e/docs/database/multitenancy/integration-plan.md) defines separate gates for pilot verification, PostgreSQL isolation, concurrency, migration/recovery, and customer release. [Upstream PR #24](https://github.com/vitrixLab/trade/pull/24) and [PR #31](https://github.com/vitrixLab/trade/pull/31) track the authorization and packaging dependency. [Downstream PR #21](https://github.com/Hopkins-Talent-Group/trade/pull/21) tracks coordination for that work.
+- [Downstream issue #18](https://github.com/Hopkins-Talent-Group/trade/issues/18) and [upstream issue #25](https://github.com/vitrixLab/trade/issues/25) track Google sign-in and live deployment evidence. Publishing a CI artifact leaves independent ZIP and checksum verification, deployed revision, and live sign-in checks to that work.
+- This consolidated record supersedes the snapshot proposed in [downstream PR #22](https://github.com/Hopkins-Talent-Group/trade/pull/22). The broader source syncs are tracked in [downstream PR #6](https://github.com/Hopkins-Talent-Group/trade/pull/6) and [PR #17](https://github.com/Hopkins-Talent-Group/trade/pull/17).
