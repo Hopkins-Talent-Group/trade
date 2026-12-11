@@ -1,5 +1,7 @@
 # Multi-tenancy database readiness
 
+[Integration plan](integration-plan.md)
+
 **Verdict.** The database supports a controlled, single-workspace internal pilot of plan and evidence review, subject to verifying the deployed database and resolving the reported SQLite write contention. Hold onboarding of independent customer workspaces and keep customer data out of the legacy research routes. The main gaps are database-enforced row isolation, tenant ownership for legacy research, and a tested production migration and restore. [Proposed architecture][design] · [SQLite incident report][incident]
 
 **Review scope.** `vitrixLab/trade` on `main` at `dae07d3f2844b0b4db8aab67d23821a336d6420e`. This review covers schema, authentication and authorization, persistence, migration, and operational evidence. I reviewed repository code and deployment documentation and ran the full backend suite against disposable local SQLite databases. PostgreSQL behavior, the deployed database and schema, live Google sign-in, and the live frontend were outside runtime verification. [Reviewed revision][revision]
