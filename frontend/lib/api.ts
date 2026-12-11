@@ -1,7 +1,7 @@
 // API client for the frontend.
-// Calls the FastAPI backend via Next.js API rewrites (/api -> http://localhost:8000/api).
+// The browser uses same-origin routes. Next.js forwards versioned requests to FastAPI.
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
+const BASE_URL = "/api";
 
 export async function apiRequest(
   path: string,

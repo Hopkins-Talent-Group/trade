@@ -37,7 +37,9 @@ public:
     [[nodiscard]] PositionSizeResult sizePosition(
         const config::AssetSpec& spec,
         double accountEquityUSD,
-        double riskPerTradeUSD) const;
+        double riskPerTradeUSD,
+        double stopTicks = 1.0,
+        double costsPerContractUSD = 0.0) const;
 
     void recordTrade(double pnlUSD);
     void resetSession();
