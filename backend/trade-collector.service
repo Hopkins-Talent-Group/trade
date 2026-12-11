@@ -1,0 +1,15 @@
+[Unit]
+Description=Trade Market Data Collector
+After=network.target
+
+[Service]
+Type=simple
+User=trade
+WorkingDirectory=/opt/trade
+EnvironmentFile=/opt/trade/backend/.env
+ExecStart=/opt/trade/backend/.venv/bin/python -m backend.app.market_data collect --every 300
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
