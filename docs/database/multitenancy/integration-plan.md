@@ -2,16 +2,15 @@
 
 This plan follows the [database readiness report](database-readiness.md) and the [researched findings](researched-findings.md), which reviewed `main` at `dae07d3`. The report records 60 passing backend tests on local SQLite only. The checked-in integration workflow also configures its backend job to use a temporary SQLite database. Neither result establishes PostgreSQL behavior or live deployment readiness.
 
-The PR #31 packaging dependency must be completed in order: (1) merge [PR #24](https://github.com/vitrixLab/trade/pull/24); (2) rebase/integrate [PR #31](https://github.com/vitrixLab/trade/pull/31) onto the resulting `main`; (3) verify its CI result, `trade-backend.zip`, and SHA-256 sidecar; (4) deploy/install the package and reload the PythonAnywhere web app; and (5) independently verify the running worker revision, effective database identity, and schema revision. PR #31 produces an artifact; it does not deploy production.
-
 Run the single-workspace internal pilot only after confirming the deployed database and resolving the reported SQLite write contention. Start onboarding independent customer workspaces only after PostgreSQL tenant isolation, workflow concurrency, and migration and recovery pass the gates below.
 
 ## 1. Verify the internal pilot
 
-- Complete the PR #24 → PR #31 dependency and deployment sequence above. Confirm that the live PythonAnywhere worker and initializer use the same intended database and expected schema. Record the driver and schema revision without exposing connection credentials. A generated artifact or successful CI run is not deployment evidence.
-- Add a readiness endpoint that checks database connectivity and schema compatibility. Keep `/healthz` as the liveness endpoint.
-- Exercise Google sign-in while submitting plans and writing evidence. Agree on latency and error thresholds before the run. Record lock errors and latency and confirm the deployed configuration meets those thresholds before opening the pilot. [SQLite incident report](../../google/GOOGLE_SIGN_IN_SQLITE_LOCK_DIAGNOSTIC_REPORT.md)
-- Keep the 60-test result labelled as local SQLite evidence. Do not use it as acceptance evidence for PostgreSQL, production database identity, or recovery.
+1. Merge [PR #24](https://github.com/vitrixLab/trade/pull/24) into `main`. Ensure [PR #31](https://github.com/vitrixLab/trade/pull/31) targets `main` afterward, updating its base and rebasing if needed. Verify its diff contains the intended onboarding and packaging changes before merging it.
+2. Use the ZIP from a successful backend and packaging workflow on the approved `main` revision. Record the commit and workflow run, and verify `trade-backend.zip` against its SHA-256 sidecar before installation. The [successful PR #31 branch build](https://github.com/vitrixLab/trade/actions/runs/48278921709) establishes that packaging ran on that branch.
+3. Before backing up or running the initializer, reconcile the live worker and initializer database targets. Confirm the effective driver, the intended SQLite file and its current schema without recording credentials. Take a consistent backup of that database, install the verified package, initialize it and reload the PythonAnywhere app. [SQLite incident report](../../google/GOOGLE_SIGN_IN_SQLITE_LOCK_DIAGNOSTIC_REPORT.md) · [Deployment procedure](../../pythonanywhere/deployment.md#enable-google-sign-in-and-onboarding)
+4. After reload, verify the running worker revision, database identity and expected schema. Add a readiness endpoint that checks connectivity and schema compatibility. Keep `/healthz` as the liveness endpoint.
+5. Exercise Google sign-in while submitting plans and writing evidence. Agree on latency and error thresholds before the run, then record lock errors and latency. Open the pilot when the deployed configuration meets those thresholds.
 
 ## 2. Establish PostgreSQL in CI and staging
 

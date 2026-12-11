@@ -1,11 +1,9 @@
 # Multi-tenancy database readiness — researched findings
 
-**Research date:** 11 December 2026  
-**Repository:** [vitrixLab/trade](https://github.com/vitrixLab/trade)  
-**PR:** [#32 — Document multi-tenancy database readiness](https://github.com/vitrixLab/trade/pull/32)  
-**PR head reviewed:** `322a5b7d37aeee43255ea650d7a26179e24db719` (as supplied in the PR review)  
-**Source-code baseline cited by the readiness report:** `dae07d3f2844b0b4db8aab67d23821a336d6420e`  
-**Purpose:** Preserve evidence-backed findings, distinguish verified repository facts from external technical requirements and recommendations, and define the release gates. This is a documentation/research artifact, not a deployment or security certification.
+- **Research date** 11 December 2026
+- **Planning PR** [vitrixLab/trade #32](https://github.com/vitrixLab/trade/pull/32)
+- **Original documentation review** `322a5b7d37aeee43255ea650d7a26179e24db719`
+- **Source-code baseline** `dae07d3f2844b0b4db8aab67d23821a336d6420e`
 
 ## Executive conclusion
 
@@ -23,7 +21,7 @@ This report uses three evidence labels:
 - **External technical fact** — supported by vendor or project documentation.
 - **Recommendation / pending evidence** — a proposed control or a verification exercise that has not been demonstrated by the inspected material.
 
-The GitHub connector was used to inspect PR #32's description and changed paths, the PR #24 and PR #31 descriptions, both PR #32 documentation files, the multi-tenant architecture design, the SQLite incident report, the integration workflow, the database engine, and the PythonAnywhere requirements file. Public vendor documentation was consulted for PostgreSQL RLS, transaction-local settings, SQLAlchemy connection-pool reset behavior, and PythonAnywhere worker reloads.
+The original review inspected PR #32 at `322a5b7`, PR #24 and PR #31, the architecture and incident documents, and relevant workflow and database files. The follow-up review inspected PR #32 at `7773506`, confirmed the PR bases and states, and checked the packaging job and artifact metadata in GitHub Actions. The source inventory identifies the reviewed files and revisions.
 
 This was a source/documentation review. It did **not** connect to the production database, inspect PythonAnywhere's live WSGI environment, run the backend suite, execute migrations, run PostgreSQL tests, inspect a live backup, or perform a restore. A source file or workflow definition is not proof that a workflow ran successfully or that a deployment occurred.
 
@@ -31,22 +29,13 @@ This was a source/documentation review. It did **not** connect to the production
 
 ### 2.1 PR #24 and PR #31 dependency is real and must be sequenced
 
-**Repository fact:** PR #31's description says it intentionally targets the PR #24 branch because the backend hardening is not yet merged into `main`. It explicitly says to merge PR #24 first and then merge PR #31, or rebase PR #31 onto the resulting `main` head. PR #31's description also states that its packaging job waits for the PR #24 backend test job and publishes `trade-backend.zip` plus a SHA-256 sidecar as a 30-day GitHub Actions artifact.
+**Repository fact.** PR #31 targets the branch for PR #24. Both PRs were open when checked on 11 December 2026. The workflow on PR #31 runs its own `backend` job with the inherited SQLite test configuration, then runs the packaging job in the same workflow run. It uploads `trade-backend.zip` and `trade-backend.zip.sha256` with 30-day retention. [PR #24](https://github.com/vitrixLab/trade/pull/24) · [PR #31](https://github.com/vitrixLab/trade/pull/31) · [Packaging workflow at the branch revision](https://github.com/vitrixLab/trade/blob/9a51747b4a07132b6cbf489fc68beb2ccffee1b0/.github/workflows/integration.yml)
 
-**Repository fact:** PR #31 explicitly says no production deployment is performed by that PR. PR #24's PR metadata was open when inspected on 11 December 2026. PR #31's metadata was also open when inspected.
+**Verified CI result.** Branch push `9a51747` passed the SQLite backend and packaging jobs. GitHub listed the SHA-named artifact as available when checked. The review inspected artifact metadata. The ZIP contents, checksum and live deployment remain unverified. [GitHub Actions run](https://github.com/vitrixLab/trade/actions/runs/48278921709)
 
 **External technical fact:** PythonAnywhere's documented deployment workflow requires the web app to be reloaded after code changes; reloading stops and restarts workers. Therefore a CI artifact existing is not evidence that the artifact was installed, that the web app was reloaded, or that the running worker is using the expected code/database.
 
-**Recommendation:** The integration plan must state this exact dependency sequence:
-
-1. Merge PR #24.
-2. Rebase/integrate PR #31 onto the resulting `main` head.
-3. Confirm PR #31 CI succeeds and verify the generated ZIP and SHA-256 sidecar.
-4. Install/deploy the intended package using the controlled PythonAnywhere procedure; reload the web app.
-5. Independently verify the running worker's deployed revision, effective database driver/file identity, and schema revision using redacted diagnostics.
-6. Clear the SQLite contention gate and verify sign-in plus workspace write paths before opening the internal pilot.
-
-Do not describe step 3 as step 4. Do not infer a production deployment from a successful build, an artifact download, a PR merge, or an HTTP health response alone.
+**Recommendation.** Integrate PR #24 and then PR #31 into `main`. Use a successful backend and packaging run for the approved `main` revision. Reconcile the live worker and initializer database targets before backing up or initializing the database. After reload, confirm the running worker revision, effective database and schema, then exercise sign-in and representative workspace writes. The [integration plan](integration-plan.md#1-verify-the-internal-pilot) gives the sequence and exit checks. [PythonAnywhere deployment procedure](../../pythonanywhere/deployment.md#enable-google-sign-in-and-onboarding)
 
 ### 2.2 The 60-test result is local SQLite evidence
 
@@ -71,7 +60,7 @@ Do not describe step 3 as step 4. Do not infer a production deployment from a su
 
 **Repository fact:** The inspected database engine configures SQLite with a 30-second connection timeout, `PRAGMA busy_timeout=30000`, and foreign-key enforcement. The incident report describes the timeout as a bounded wait, not a multi-writer solution. The generic engine also configures a pool with up to 10 base connections and 20 overflow connections.
 
-**Recommendation:** Before P1, independently prove that the live PythonAnywhere worker and initializer use the same intended database and schema. Identify competing writers and transaction duration; do not kill processes or change the production database URL as an emergency workaround. Confirm that lock errors have stopped under representative sign-in and workspace-write traffic. A timeout setting alone does not clear the gate.
+**Recommendation.** Before opening the pilot, verify that the live PythonAnywhere worker and initializer use the same intended database and validate the expected schema after reload. Identify competing writers and measure transaction duration. Run representative sign-in and workspace-write traffic and compare observed lock errors and latency with the agreed pilot thresholds.
 
 ### 2.4 Current architecture has application-level workspace checks but lacks PostgreSQL database enforcement
 
@@ -105,7 +94,7 @@ Do not describe step 3 as step 4. Do not infer a production deployment from a su
 - Make invitation consumption and membership activation atomic; return the persisted role and define duplicate/inactive acceptance behavior.
 - Serialize reviewer revocation against decisions and preserve historical attribution.
 - Make same-key/same-payload concurrent submissions converge on one persisted result and audit event; reject same-key/different-payload reuse deterministically.
-- Add workspace ownership constraints and workspace-aware joins/subqueries to every private query, count, export, and audit path.
+- Add database ownership constraints to private tables and verify workspace scoping in private queries, counts, exports, and audit reads.
 - Audit membership, invitation, evidence, and other security-relevant mutations with actor attribution.
 - Rehearse data reconciliation, backup restoration, export, cutover, and rollback including writes made after cutover.
 
@@ -129,17 +118,7 @@ Do not describe step 3 as step 4. Do not infer a production deployment from a su
 | **P4 — Migration and recovery** | Historical ownership mapping, held-record handling, migration reconciliation, backup/restore, workspace export, cutover and rollback rehearsal. | Counts and fingerprints reconcile; ambiguous records remain inaccessible; restore/export tests pass; rollback accounts for post-cutover writes and meets agreed recovery objectives. | No independent customer onboarding until all P4 tests pass. |
 | **P5 — Customer onboarding** | Controlled release after P2–P4 evidence is accepted. | All isolation, concurrency, migration, recovery, operational monitoring, and security gates signed off. | Customer workspace onboarding may be authorized by a separate release decision. |
 
-## 5. Required correction to the integration plan
-
-The current integration plan's final instruction says to “Start with a pull request for database readiness and the internal pilot verification.” That is stale because PR #32 is already the database-readiness planning PR.
-
-Replace it with a forward-looking sequence such as:
-
-> Treat PR #32 as the accepted planning baseline. First complete the PR #24 → PR #31 dependency and deployment-evidence sequence, then execute P1 internal-pilot verification. In parallel, implement PostgreSQL CI/staging and RLS under P2. Complete workflow concurrency hardening under P3 and migration/recovery rehearsals under P4. Authorize independent customer onboarding only through a separate P5 release decision after all gates pass.
-
-The integration plan should also state that PR #31 produces an artifact but does not deploy production, and that the 60 passing tests are local SQLite evidence only.
-
-## 6. Release decision
+## 5. Release decision
 
 - **Internal single-workspace pilot:** conditional; only after P1 deployment/database identity and SQLite contention evidence is complete.
 - **PostgreSQL multi-workspace staging:** not yet established by the inspected evidence; requires P2 implementation and executed tests.
