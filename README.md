@@ -20,5 +20,6 @@ A research-first workspace for recording portfolio state, market data, major eve
 - `include/manifest/` and `src/` — C++20 manifest/foundation engine (file hashing, repository scanning, git provenance).
 - `tests/` — GoogleTest suite for the foundation engine.
 
-## Status
-Initial repository bootstrap. No live market feed, broker connection, or automated trading capability is implied.
+## Futures research
+
+The `mnq-robot replay` and `mnq-robot paper` commands share an explainable strategy, portfolio risk checks and a simulated fill ledger for Micro Gold and Micro Nasdaq-100 futures. Run the synthetic example or supply your own dated bars to measure results after costs. [Replay and paper trading guide](docs/futures-simulation.md)

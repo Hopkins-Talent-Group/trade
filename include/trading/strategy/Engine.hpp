@@ -34,6 +34,7 @@ struct MarketData {
     double accountEquityUSD{100000.0};   // account equity
     double riskPerTradeUSD{1000.0};      // risk per trade in USD
     std::string recentNewsSummary;
+    double costsPerContractUSD{0.0};     // round-trip allowance for sizing
 };
 
 class Engine {
@@ -42,7 +43,7 @@ public:
            ai_filter::IAIClient& ai,
            risk::Manager& risk);
 
-    [[nodiscard]] std::optional<TradeSignal> evaluate(const MarketData& data);
+    [[nodiscard]] std::optional<TradeSignal> evaluate(const MarketData& data, std::string* reason = nullptr);
 
     [[nodiscard]] bool aiGateAllows(const ai_filter::RegimeOutput& regime, SignalSide side) const;
 
