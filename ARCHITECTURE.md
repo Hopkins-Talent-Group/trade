@@ -4,7 +4,7 @@ This is the architecture entry point for [issue #33](https://github.com/vitrixLa
 
 - [Request routing, identity, and API inventory](docs/database/request-flows.md)
 - [Data stores, tenant boundaries, migration, and evidence register](docs/database/data-architecture.md)
-- [Proposed multi-tenant database design](docs/saas/multi-tenant-database.md) and [readiness PR #32](https://github.com/vitrixLab/trade/pull/32)
+- [Proposed multi-tenant database design](docs/saas/multi-tenant-database.md), [readiness assessment](docs/database/multitenancy/database-readiness.md), and [integration and release gates](docs/database/multitenancy/integration-plan.md)
 - [PythonAnywhere deployment](docs/pythonanywhere/deployment.md), [Vercel and optional VPS profile](docs/vercel/deployment-report.md), and [SQLite incident evidence](docs/google/GOOGLE_SIGN_IN_SQLITE_LOCK_DIAGNOSTIC_REPORT.md)
 
 ## System context

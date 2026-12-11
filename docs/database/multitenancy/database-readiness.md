@@ -1,6 +1,6 @@
 # Multi-tenancy database readiness
 
-[Integration plan](integration-plan.md)
+[Integration plan](integration-plan.md) · [System architecture](../../../ARCHITECTURE.md) · [Data and tenant-isolation inventory](../data-architecture.md)
 
 **Verdict.** The database supports a controlled, single-workspace internal pilot of plan and evidence review, subject to verifying the deployed database and resolving the reported SQLite write contention. Hold onboarding of independent customer workspaces and keep customer data out of the legacy research routes. The main gaps are database-enforced row isolation, tenant ownership for legacy research, and a tested production migration and restore. [Proposed architecture][design] · [SQLite incident report][incident]
 
