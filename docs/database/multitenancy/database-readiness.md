@@ -55,7 +55,17 @@ The repository records a SQLite lock failure in the Google challenge write and r
 
 ## Verification and release gates
 
-**Executed.** The repository's backend integration command, `python -m unittest discover -s tests -v`, passed all **60 tests** using Python 3.12 and the backend CI dependency file (`backend/requirements.txt`). The suite used local SQLite only. It covers account setup, role checks, rejection of foreign evidence, competing reviewer decisions, sequential retry behavior, and SQLite migration integrity. The workspace tests typically inject their own SQLite engine and enable foreign keys explicitly in the constraint test. The configured browser team-workspace test exercises the demo flow. [CI workflow][ci] · [Workspace test setup][workspace-tests] · [Foreign-key test][fk-test] · [Browser demo test][browser-tests]
+**Executed — local SQLite only.** The repository's backend integration command, `python -m unittest discover -s tests -v`, passed all **60 tests** using Python 3.12 and the backend CI dependency file (`backend/requirements.txt`). The suite used local SQLite only. It covers account setup, role checks, rejection of foreign evidence, competing reviewer decisions, sequential retry behavior, and SQLite migration integrity. The workspace tests typically inject their own SQLite engine and enable foreign keys explicitly in the constraint test. The configured browser team-workspace test exercises the demo flow. [CI workflow][ci] · [Workspace test setup][workspace-tests] · [Foreign-key test][fk-test] · [Browser demo test][browser-tests]
+
+| Evidence class | Status at this review | What it establishes |
+| --- | --- | --- |
+| Repository/source verification | Reviewed at `dae07d3f2844b0b4db8aab67d23821a336d6420e`. | Inspected schema, routes, authorization, persistence, migration code, deployment configuration, and workflow definitions. |
+| Local backend integration | **60 tests passed on local SQLite.** | Regression evidence for the tested SQLite configuration only. Not PostgreSQL or production acceptance. |
+| CI workflow configuration | Backend job explicitly sets a temporary SQLite `DATABASE_URL`. | The workflow definition describes SQLite test execution; it does not prove a particular CI run succeeded. |
+| PostgreSQL CI/staging | **Not verified.** | No PostgreSQL RLS or runtime-role test result was part of this review. |
+| Production operations | **Not verified.** | No independent live worker/database identity, production schema, deployment, or restore evidence was collected. |
+
+The 60-test result must not be presented as evidence of PostgreSQL tenant isolation or production database readiness. See the [researched findings](researched-findings.md) for source classification and external technical references.
 
 | Gate | Evidence required to clear it |
 | --- | --- |
