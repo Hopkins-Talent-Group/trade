@@ -4,6 +4,7 @@
 #include "trading/risk/Manager.hpp"
 #include "trading/strategy/Engine.hpp"
 #include "trading/execution/IBKR.hpp"
+#include "ResearchRun.hpp"
 
 #include <chrono>
 #include <cstdlib>
@@ -11,11 +12,17 @@
 #include <string>
 
 int main(int argc, char** argv) {
+    if (argc > 1 && (std::string(argv[1]) == "replay" || std::string(argv[1]) == "paper")) {
+        return runResearch(argc, argv, std::cin, std::cout, std::cerr);
+    }
     std::string asset = "MNQ";
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--asset" && i + 1 < argc) {
             asset = argv[++i];
+        } else {
+            std::cerr << "Usage: mnq-robot [--asset MNQ|MGC|GC] | replay|paper [options]\n";
+            return 2;
         }
     }
     if (asset != "MNQ" && asset != "MGC" && asset != "GC") {
@@ -48,7 +55,7 @@ int main(int argc, char** argv) {
     const bool tradingEnabled = session.isTradable && !riskManager.killSwitchArmed();
     const std::string status = tradingEnabled ? "ACTIVE" : "PAUSED";
 
-    std::cout << "AI Regime: ["
+    std::cout << "Sample simulation | AI Regime: ["
               << trading::ai_filter::regimeToString(regime.regime) << " | "
               << trading::ai_filter::biasToString(regime.bias) << " | "
               << trading::ai_filter::riskLevelToString(regime.riskLevel)
@@ -79,7 +86,7 @@ int main(int argc, char** argv) {
                 riskManager.armKillSwitch();
                 gateway.disconnect();
             } else {
-                std::cout << "Order submitted: " << exec.bracket.orderId
+                std::cout << "Simulated bracket: " << exec.bracket.orderId
                           << " (isAutomated=" << exec.bracket.isAutomated << ")\n";
             }
         } else {

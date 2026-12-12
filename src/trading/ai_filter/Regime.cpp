@@ -62,7 +62,7 @@ RegimeOutput evaluateRegime(
     RegimeOutput out{};
     out.regime = Regime::Ranging;
     out.bias = Bias::Neutral;
-    out.riskLevel = RiskLevel::Low;
+    out.riskLevel = RiskLevel::High;
     return out;
 }
 
