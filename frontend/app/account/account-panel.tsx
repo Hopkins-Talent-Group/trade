@@ -134,6 +134,8 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
         <h2>Welcome, {account.display_name}</h2>
         {account.workspaces.map(w => <div key={w.workspace_id} className="account-membership">
           <LockKeyhole size={18} aria-hidden="true" /><strong>{w.name}</strong><span>{w.role}</span>
+          <Link className="underline" href={`/workspace/overview?workspace=${encodeURIComponent(w.workspace_id)}`}>Private runs</Link>
+          <Link className="underline" href={`/workspaces/${encodeURIComponent(w.workspace_id)}/reviews`}>Reviews</Link>
         </div>)}
         {account.workspaces.length === 0 && <p>You have no active workspace memberships.</p>}
       </div>}

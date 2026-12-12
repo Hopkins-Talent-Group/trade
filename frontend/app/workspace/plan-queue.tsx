@@ -135,12 +135,17 @@ function ActionForm({ plan, progress, ready, record }: {
   );
 }
 
-export function PlanQueue({ filter, selectedId }: { filter: QueueFilter; selectedId?: string }) {
-  const router = useRouter();
+export function useDemoRows() {
   const raw = useSyncExternalStore(subscribe, snapshot, () => null);
   const events = readEvents(raw);
-  const [notice, setNotice] = useState("");
   const rows = demoPlans.map(plan => ({ plan, progress: progressFor(plan, events) }));
+  return { raw, events, rows };
+}
+
+export function PlanQueue({ filter, selectedId }: { filter: QueueFilter; selectedId?: string }) {
+  const router = useRouter();
+  const { raw, events, rows } = useDemoRows();
+  const [notice, setNotice] = useState("");
   const visible = rows.filter(row => inQueue(filter, planStatus(row.progress)));
   const selected = visible.find(row => row.plan.id === selectedId) ?? visible[0];
 

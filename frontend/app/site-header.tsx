@@ -12,6 +12,7 @@ export function SiteHeader({ current, access }: { current: string; access: SiteA
         <span aria-hidden="true" className="brand-mark"><i /><i /><i /></span>Trade Analysis
       </Link>
       <nav aria-label="Workspace">
+        <Link href="/workspace/overview">Research desk</Link>
         {links.map(link => <Link key={link.path} href={link.path} aria-current={current === link.path ? "page" : undefined}>
           {link.label}
         </Link>)}

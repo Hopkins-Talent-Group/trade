@@ -37,3 +37,38 @@ Open [AI worker runs](http://127.0.0.1:13042/workspace/worker-runs). Run each re
 ## Dependencies for model-backed runs
 
 The [Celery application](../../backend/app/worker.py) needs a broker, result backend and a running worker. The [memo and signal task stubs](../../backend/app/tasks/ai_tasks.py) need an approved provider, server-side credentials, versioned model, prompts and output schema, plus validation of cited inputs. Integration needs workspace-authorized submission, status and evidence endpoints, durable run IDs with retry handling, a pinned entitled dataset and decision receipts, and recorded model provenance. Require successful replay before pair preparation and route each proposal to [human plan review](../../docs/database/request-flows.md). Agent 2 owns independent UI and historical input review.
+
+## Research desk and private runs
+
+Open [the local overview](http://127.0.0.1:13051/workspace/overview) to inspect
+the demo queue, the dated issue 51 development snapshot and the synthetic replay.
+The private path uses the [SQL worker](../../docs/PRIVATE_PAIR_WORKER.md).
+The original public replay uses its own in-memory jobs.
+
+To reproduce the local desk, configure the fixture and pinned replay root as above.
+Install backend requirements and frontend dependencies. From the repository root
+in PowerShell, set these variables in both terminals before starting the servers.
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path backend).Path
+$env:BACKEND_ORIGIN = 'http://127.0.0.1:18051'
+```
+
+In the first terminal, set LOCAL_TEST_ADMIN_PASSWORD to a temporary local password.
+Run `python frontend/e2e/serve_desk.py`. This starts a loopback API and queue
+poller. It creates a new temporary database with one authorized test workspace.
+Stopping the API removes that database.
+
+In the second terminal, run the following.
+
+```powershell
+Set-Location frontend
+npm.cmd run build
+npm.cmd run start -- --hostname 127.0.0.1 --port 13051
+```
+
+Sign in as `admin` using the temporary password. Under Research sandbox, open
+Private runs, select Verified archive and run the model. Refresh to check job
+recovery and download the evidence. Select Divergent archive to check rejection.
+The private browser test in `e2e/desk.spec.ts` requires the running desk and
+DESK_PREVIEW_PASSWORD set to the temporary password. Keep test credentials local.
