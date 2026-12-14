@@ -368,3 +368,102 @@ test.describe("Review navigation", () => {
     await expect(page.getByRole("heading", { name: "Decided plans" })).toBeVisible();
   });
 });
+
+test.describe("Authoring and invitation handoff", () => {
+  test.skip(!process.env.DESK_TEST_DIR, "Requires isolated Desk fixtures.");
+
+  test("owner invites and submits once, reviewer decides, both reopen the same edition", async ({ page, browser }) => {
+    await signInAdmin(page, process.env.DESK_PREVIEW_PASSWORD!);
+    const workspace = await workspaceId(page);
+    const plans = DESK + "/api/v1/workspaces/" + workspace + "/plans";
+    await page.goto(DESK + "/account");
+    await page.getByText("Invite a reviewer", { exact: true }).click();
+    await page.getByLabel("Reviewer email").fill("invited@example.test");
+    await page.getByRole("button", { name: "Create invitation" }).click();
+    const code = await page.getByLabel("Private invitation code").inputValue();
+    const reviewer = await browser.newPage({ viewport: { width: 320, height: 720 } });
+    await reviewer.context().addCookies([{
+      name: "trade_web_session", value: ("invited-" + REVIEWER_SESSION).slice(0, 43), url: DESK,
+    }]);
+    await reviewer.goto(DESK + "/account");
+    await reviewer.getByText("Accept invitation", { exact: true }).click();
+    await reviewer.getByLabel("Invitation code").fill(code);
+    await reviewer.getByRole("button", { name: "Join workspace" }).click();
+    await expect(reviewer).toHaveURL(DESK + "/workspaces/" + workspace + "/reviews");
+
+    await page.getByText("Submit a plan", { exact: true }).click();
+    await page.getByLabel("Plan summary").fill("Handoff fixture");
+    await page.getByLabel("Evidence source").fill("Synthetic closing bar");
+    await page.getByLabel("Observed at (UTC)").fill("2026-01-12T09:45");
+    await page.getByLabel("Observation", { exact: true }).fill("Reference close 41");
+    const keys: string[] = [];
+    await page.route(plans, async route => {
+      keys.push(route.request().headers()["idempotency-key"]);
+      if (keys.length === 1) {
+        expect((await route.fetch()).status()).toBe(201);
+        await route.abort();
+      } else {
+        await route.continue();
+      }
+    });
+    await page.getByRole("button", { name: "Save evidence and submit" }).click();
+    await expect(page.getByText(/Submission unconfirmed/)).toBeVisible();
+    await page.getByRole("button", { name: "Retry submission" }).click();
+    const detail = page.getByRole("region", { name: "Plan detail" });
+    await expect(detail).toContainText("Awaiting review");
+    const id = new URL(page.url()).searchParams.get("plan")!;
+    expect(keys[0]).toBeTruthy();
+    expect(keys).toEqual([keys[0], keys[0]]);
+    expect(fixtureSQL("SELECT count(*) FROM transaction_plans WHERE summary='Handoff fixture'")).toBe("[(1,)]");
+    expect(fixtureSQL("SELECT count(*) FROM audit_events WHERE target=? AND action='plan.submitted'", id)).toBe("[(1,)]");
+    const edition = (await (await page.request.get(plans + "/" + id)).json()).evidence_edition_ids[0];
+    await reviewer.goto(page.url());
+    await expect(reviewer.getByRole("region", { name: "Plan detail" })).toContainText("Reference close 41");
+    expect(await reviewer.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    const submit = await prepare(reviewer, id, "Evidence checked independently");
+    await submit.click();
+    await expect(reviewer.getByRole("region", { name: "Plan detail" })).toContainText("approved");
+    const saved = (await (await page.request.get(plans + "/" + id)).json());
+    expect(saved.decision.reviewer_id).not.toBe(saved.submitted_by);
+    expect(fixtureSQL("SELECT count(*) FROM workspace_invitations WHERE workspace_id=? AND invited_email='invited@example.test' AND consumed_at IS NOT NULL", workspace)).toBe("[(1,)]");
+    expect(fixtureSQL("SELECT count(*) FROM evidence_editions WHERE workspace_id=? AND source='Synthetic closing bar'", workspace)).toBe("[(1,)]");
+    expect(fixtureSQL("SELECT count(*) FROM audit_events WHERE target=? AND action='plan.approved'", id)).toBe("[(1,)]");
+    for (const client of [page, reviewer]) {
+      await client.goto(DESK + "/workspaces/" + workspace + "/reviews?status=decided");
+      await client.locator("li.queue-row").filter({ hasText: "Handoff fixture" })
+        .getByText("View plan and decision").click();
+      await expect(client).toHaveURL(new RegExp("plan=" + id));
+      await client.reload();
+      const record = client.getByRole("region", { name: "Plan detail" });
+      const reopened = await (await client.request.get(plans + "/" + id)).json();
+      expect(reopened.decision).toEqual(saved.decision);
+      expect(reopened.evidence_editions).toEqual(saved.evidence_editions);
+      await expect(record.locator(".decision-recorded time")).toHaveAttribute("datetime", saved.decision.decided_at);
+      await expect(record).toContainText("Citation " + edition);
+      await expect(record).toContainText("2026-01-12T09:45");
+      await expect(record).toContainText("Evidence checked independently");
+    }
+    await reviewer.close();
+  });
+
+  test("an expired invitation stays neutral and grants no access", async ({ page, request }) => {
+    const login = await request.post(DESK + "/api/v1/auth/test-admin", {
+      headers: { Origin: DESK }, data: { username: "admin", password: process.env.DESK_PREVIEW_PASSWORD },
+    });
+    const workspace = (await login.json()).workspaces[0].workspace_id;
+    const invite = await request.post(DESK + "/api/v1/workspaces/" + workspace + "/invitations", {
+      headers: { Origin: DESK }, data: { invited_email: "expired@example.test", role: "reviewer" },
+    });
+    const data = await invite.json();
+    fixtureSQL("UPDATE workspace_invitations SET expires=0 WHERE invitation_id=?", data.invitation_id);
+    await page.context().addCookies([{
+      name: "trade_web_session", value: ("expired-" + REVIEWER_SESSION).slice(0, 43), url: DESK,
+    }]);
+    await page.goto(DESK + "/account");
+    await page.getByText("Accept invitation", { exact: true }).click();
+    await page.getByLabel("Invitation code").fill(workspace + "." + data.token);
+    await page.getByRole("button", { name: "Join workspace" }).click();
+    await expect(page.getByText(/Invitation unavailable/)).toBeVisible();
+    expect((await page.request.get(DESK + "/api/v1/workspaces/" + workspace + "/plans")).status()).toBe(404);
+  });
+});

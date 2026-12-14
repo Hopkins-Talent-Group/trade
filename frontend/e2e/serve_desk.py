@@ -57,12 +57,13 @@ def main():
                                               role="reviewer", status="active"))
             db.execute(insert(sessions).values(digest=digest(REVIEWER_SESSION), user_id=reviewer,
                                                expires=int(time.time()) + 3600))
-            for name in ("second", "revocable", "setup"):
+            for name in ("second", "revocable", "setup", "invited", "expired"):
                 account = str(uuid4())
                 db.execute(insert(users).values(user_id=account, google_subject=name,
                            email=f"{name}@example.test", display_name=None if name == "setup" else name.title()))
-                db.execute(insert(members).values(workspace_id=workspace, user_id=account,
-                           role="reviewer", status="active"))
+                if name not in ("invited", "expired"):
+                    db.execute(insert(members).values(workspace_id=workspace, user_id=account,
+                               role="reviewer", status="active"))
                 db.execute(insert(sessions).values(digest=digest((f"{name}-" + REVIEWER_SESSION)[:43]),
                            user_id=account, expires=int(time.time()) + 3600))
             now = datetime.now(timezone.utc)
@@ -101,7 +102,7 @@ def main():
         worker = Thread(target=poll, daemon=True)
         worker.start()
         try:
-            uvicorn.run(app, host="127.0.0.1", port=int(os.getenv("DESK_API_PORT", "18051")))
+            uvicorn.run(app, access_log=False, host="127.0.0.1", port=int(os.getenv("DESK_API_PORT", "18051")))
         finally:
             stop.set()
             worker.join()

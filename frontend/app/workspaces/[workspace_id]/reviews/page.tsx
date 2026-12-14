@@ -255,7 +255,11 @@ export default async function ReviewsPage({
             {selected.decision
               ? <RecordedDecision decision={selected.decision} />
               : <p>Awaiting review</p>}
-            <EvidenceList evidence={selected.evidence_editions} />
+            {!selected.decision && selected.review_eligibility?.eligible &&
+              !queue.plans.some(plan => plan.plan_id === selected.plan_id)
+              ? <DecisionForm workspaceId={workspace_id} planId={selected.plan_id} detailPath={here}
+                  evidence={selected.evidence_editions ?? []} />
+              : <EvidenceList evidence={selected.evidence_editions} />}
             <Link href={reviewPath(workspace_id, status, cursor)}>Back to list</Link>
           </div>
         </section>

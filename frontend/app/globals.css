@@ -680,7 +680,12 @@ h1 em {
 .account-form .primary-action { margin-top: 5px; justify-self: start; }
 .account-demo-link, .account-membership { display: flex; align-items: center; gap: 8px; }
 .account-demo-link { width: fit-content; color: var(--green); font-size: 14px; text-decoration: underline; text-underline-offset: 4px; margin-top: 26px; }
-.account-membership { border-top: 1px solid var(--line); margin-top: 15px; padding-top: 15px; overflow-wrap: anywhere; }
+.account-action { margin-top: 16px; }
+.account-action summary { cursor: pointer; color: var(--green); font-weight: 600; }
+.account-action fieldset { min-width: 0; }
+.account-action input { display: block; width: 100%; }
+.account-action legend { padding: 12px 0; }
+.account-membership { flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 15px; padding-top: 15px; overflow-wrap: anywhere; }
 .account-membership span { margin-left: auto; text-transform: capitalize; color: var(--muted); font-size: 13px; }
 .account-feedback { margin-top: 16px; }
 @media (min-width: 761px) and (max-width: 980px) {

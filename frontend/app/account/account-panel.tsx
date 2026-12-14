@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
+import { AcceptInvite, AuthorActions } from "./author-actions";
 import { GoogleSignIn } from "./google-sign-in";
 import { withDestination } from "@/lib/access";
 import { notifyAccessChange } from "../session-refresh";
@@ -132,11 +133,15 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
         <button className="primary-action" disabled={busy}>Create workspace <ArrowRight size={16} aria-hidden="true" /></button>
       </form> : <div className="account-card">
         <h2>Welcome, {account.display_name}</h2>
-        {account.workspaces.map(w => <div key={w.workspace_id} className="account-membership">
+        {account.workspaces.map(w => <div key={w.workspace_id}>
+          <div className="account-membership">
           <LockKeyhole size={18} aria-hidden="true" /><strong>{w.name}</strong><span>{w.role}</span>
           <Link className="underline" href={`/workspace/overview?workspace=${encodeURIComponent(w.workspace_id)}`}>Private runs</Link>
           <Link className="underline" href={`/workspaces/${encodeURIComponent(w.workspace_id)}/reviews`}>Reviews</Link>
+          </div>
+          <AuthorActions workspace={w.workspace_id} role={w.role} />
         </div>)}
+        <AcceptInvite />
         {account.workspaces.length === 0 && <p>You have no active workspace memberships.</p>}
       </div>}
       <button type="button" className="quiet-link" disabled={busy} onClick={() => void submit("logout")}>Sign out</button>
