@@ -6,6 +6,7 @@ import { withDestination } from "@/lib/access";
 import { readAccess } from "@/lib/server-access";
 import { SiteHeader } from "../../../site-header";
 import {
+  ReviewBoundary,
   DecisionForm,
   EvidenceList,
   type CitedEvidence,
@@ -221,6 +222,7 @@ export default async function ReviewsPage({
   }`;
 
   return (
+    <ReviewBoundary key={here}>
     <main id="main" className="frame team-workspace">
       <SiteHeader current={`/workspaces/${workspace_id}/reviews`} access={access} />
       <header className="workspace-heading">
@@ -305,5 +307,6 @@ export default async function ReviewsPage({
         )}
       </section>
     </main>
+    </ReviewBoundary>
   );
 }

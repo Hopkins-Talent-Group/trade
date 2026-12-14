@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import type { Page, APIRequestContext } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
 const REVIEWER_SESSION = "reviewer-preview-session-000000000000000000";
-const DESK = "http://127.0.0.1:13051";
+const DESK = `http://127.0.0.1:${Number(process.env.DESK_FRONTEND_PORT ?? 13051)}`;
 
 async function signInAdmin(page: import("@playwright/test").Page, password: string) {
   await page.goto(DESK + "/login");
@@ -129,7 +131,7 @@ test("the submitter sees the read-only decision state", async ({ page }) => {
 test("local desk fits a verified pair, restores the job and rejects divergent evidence", async ({ page }) => {
   const password = process.env.DESK_PREVIEW_PASSWORD;
   test.skip(!password, "Requires the isolated serve_desk.py preview.");
-  await page.goto("http://127.0.0.1:13051/login");
+  await page.goto(DESK + "/login");
   await page.locator("#test-username").fill("admin");
   await page.locator("#test-password").fill(password!);
   await page.getByText("Sign in to test workspace").click();
@@ -146,4 +148,149 @@ test("local desk fits a verified pair, restores the job and rejects divergent ev
   await page.getByText("Run model").click();
   await expect(page.getByText("REPLAY VERIFICATION FAILED")).toBeVisible({ timeout: 15000 });
   await expect(page.getByText(/Slope 35.7143/)).toHaveCount(0);
+});
+
+// Only the isolated serve_desk fixture owns this database.
+function fixtureSQL(query: string, ...args: string[]) {
+  return execFileSync("python", ["-c", `
+import os, sqlite3, sys
+from pathlib import Path
+db = Path(os.environ["DESK_TEST_DIR"]) / "desk.sqlite"
+with sqlite3.connect(db.as_uri() + "?mode=rw", uri=True) as conn:
+    print(conn.execute(sys.argv[1], sys.argv[2:]).fetchall())
+`, query, ...args], { encoding: "utf8" }).trim();
+}
+
+async function openReviewer(page: Page, prefix = "") {
+  await page.context().addCookies([{
+    name: "trade_web_session", value: (prefix + REVIEWER_SESSION).slice(0, 43), url: DESK,
+  }]);
+  const workspace = await workspaceId(page);
+  const queue = `${DESK}/workspaces/${workspace}/reviews`;
+  await page.goto(queue);
+  return { queue, plans: `${DESK}/api/v1/workspaces/${workspace}/plans` };
+}
+
+async function submitFixture(request: APIRequestContext, summary: string) {
+  const headers = { Origin: DESK };
+  const login = await request.post(DESK + "/api/v1/auth/test-admin", {
+    headers, data: { username: "admin", password: process.env.DESK_PREVIEW_PASSWORD },
+  });
+  expect(login.ok()).toBeTruthy();
+  const account = await (await request.get(DESK + "/api/v1/auth/session")).json();
+  const workspace = account.workspaces[0].workspace_id;
+  const response = await request.post(`${DESK}/api/v1/workspaces/${workspace}/plans`, {
+    headers, data: { summary, evidence_edition_ids: ["desk-evidence"] },
+  });
+  expect(response.ok()).toBeTruthy();
+  return (await response.json()).plan_id as string;
+}
+
+async function prepare(page: Page, id: string, reason: string) {
+  const form = page.getByRole("form", { name: "Decision for " + id, exact: true });
+  await form.getByLabel("Approve").check();
+  await form.getByLabel("Reason for decision").fill(reason);
+  return form.getByRole("button", { name: "Record decision" });
+}
+
+test.describe("Desk review recovery", () => {
+  test.skip(!process.env.DESK_TEST_DIR, "Requires isolated Desk fixtures.");
+
+  test("two reviewers see the single winner, including the 409 responder", async ({ page, browser, request }) => {
+    const id = await submitFixture(request, "Concurrent review");
+    const other = await browser.newPage();
+    const { plans } = await openReviewer(page);
+    await openReviewer(other, "second-");
+    const [a, b] = await Promise.all([prepare(page, id, "First view"), prepare(other, id, "Second view")]);
+    const endpoint = plans + "/" + id + "/decisions";
+    const [first, second] = await Promise.all([
+      page.waitForResponse(endpoint), other.waitForResponse(endpoint), a.click(), b.click(),
+    ]);
+    expect([first.status(), second.status()].sort()).toEqual([200, 409]);
+    const winner = (await (await page.request.get(plans + "/" + id)).json()).decision;
+    expect(["First view", "Second view"]).toContain(winner.reason);
+    for (const current of [page, other]) {
+      await expect(current.getByRole("region", { name: "Plan detail" })).toContainText(winner.reason);
+      await expect(current.getByRole("form", { name: "Decision for " + id })).toHaveCount(0);
+    }
+    expect(fixtureSQL("SELECT count(*) FROM plan_decisions WHERE plan_id=?", id)).toBe("[(1,)]");
+    await other.close();
+  });
+
+  test("a lost write response can be read on reload without resubmission", async ({ page, request }) => {
+    const id = await submitFixture(request, "Lost response");
+    const { plans } = await openReviewer(page);
+    const submit = await prepare(page, id, "Read once");
+    await page.route(plans + "/" + id + "/decisions", async route => {
+      expect((await route.fetch()).ok()).toBeTruthy();
+      await route.abort();
+    });
+    await page.route(plans + "/" + id, route => route.abort());
+    await submit.click();
+    await expect(page.getByRole("alert")).toContainText("Cannot confirm");
+    await expect(submit).toBeDisabled();
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Plan detail" })).toContainText("Read once");
+  });
+
+  test("validation, unresolved conflict and outage preserve intent without auto-retry", async ({ page }) => {
+    const { plans } = await openReviewer(page);
+    const submit = await prepare(page, "desk-plan", "Preserve this");
+    const keys: string[] = [];
+    const statuses = [422, 409, 503, 503];
+    await page.route(plans + "/desk-plan/decisions", async route => {
+      keys.push(route.request().headers()["idempotency-key"]);
+      await route.fulfill({ status: statuses.shift(), json: { detail: [{ loc: ["body", "reason"] }] } });
+    });
+    for (const message of ["Check reason", "Conflict", "No decision found"]) {
+      await submit.click();
+      await expect(page.getByRole("alert")).toContainText(message);
+      await expect(page.locator("#decision-reason-desk-plan")).toHaveValue("Preserve this");
+    }
+    expect(keys).toHaveLength(3);
+    expect(keys[0]).toBeTruthy();
+    expect(new Set(keys).size).toBe(1);
+    await page.locator("#decision-reason-desk-plan").fill("Edited intent");
+    await submit.click();
+    await expect.poll(() => keys.length).toBe(4);
+    expect(keys[3]).not.toBe(keys[0]);
+  });
+
+  test("revocation clears evidence, denies both endpoints and survives Back", async ({ page }) => {
+    const { plans } = await openReviewer(page, "revocable-");
+    const submit = await prepare(page, "desk-plan", "Never saved");
+    const url = plans + "/desk-plan";
+    const before = await page.request.get(url);
+    expect(before.status()).toBe(200);
+    fixtureSQL("UPDATE workspace_members SET status='revoked' WHERE user_id IN (SELECT user_id FROM users WHERE google_subject='revocable')");
+    const [post] = await Promise.all([page.waitForResponse(url + "/decisions"), submit.click()]);
+    await expect(page.getByRole("alert")).toContainText("unavailable");
+    const after = await page.request.get(url);
+    for (const response of [before, after, post]) {
+      expect(response.headers()["cache-control"]).toMatch(/private.*no-store/);
+    }
+    expect([post.status(), after.status()]).toEqual([404, 404]);
+    await expect(page.getByText("Synthetic gold bar")).toHaveCount(0);
+    await page.goto(DESK + "/account");
+    await page.goBack();
+    await expect(page.getByText("Synthetic gold bar")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText("Synthetic gold bar")).toHaveCount(0);
+    expect(fixtureSQL("SELECT count(*) FROM plan_decisions WHERE plan_id='desk-plan'")).toBe("[(0,)]");
+  });
+
+  test("role denial and session expiry clear all evidence and preserve a safe login path", async ({ page }) => {
+    const { plans } = await openReviewer(page);
+    const submit = await prepare(page, "desk-plan", "Forbidden");
+    await page.route(plans + "/desk-plan/decisions", route => route.fulfill({ status: 403 }), { times: 1 });
+    await submit.click();
+    await expect(page.getByRole("alert")).toContainText("Permission");
+    await expect(page.getByText("Synthetic gold bar")).toHaveCount(0);
+    await page.getByRole("button", { name: "Recheck access" }).click();
+    const again = await prepare(page, "desk-plan", "Expired");
+    await page.context().clearCookies();
+    await again.click();
+    await expect(page).toHaveURL(/login\?next=.*plan%3Ddesk-plan/);
+    await expect(page.getByText("Synthetic gold bar")).toHaveCount(0);
+  });
 });

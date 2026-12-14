@@ -15,10 +15,14 @@ REVIEWER_SESSION = "reviewer-preview-session-000000000000000000"
 
 
 def main():
-    with TemporaryDirectory() as directory:
+    # The isolated Playwright process can change fixture membership directly.
+    with TemporaryDirectory() as temp:
+        directory = Path(os.environ.get("DESK_TEST_DIR", temp))
+        if directory != Path(temp):
+            directory.mkdir(mode=0o700)
         os.environ.update(
             DATABASE_URL=f"sqlite:///{Path(directory) / 'desk.sqlite'}",
-            AUTH_FRONTEND_ORIGIN="http://127.0.0.1:13051",
+            AUTH_FRONTEND_ORIGIN=f"http://127.0.0.1:{int(os.getenv('DESK_FRONTEND_PORT', '13051'))}",
             ENVIRONMENT="development",
             ALLOWED_HOSTS='["127.0.0.1"]',
             GOOGLE_CLIENT_ID="",
@@ -53,6 +57,14 @@ def main():
                                               role="reviewer", status="active"))
             db.execute(insert(sessions).values(digest=digest(REVIEWER_SESSION), user_id=reviewer,
                                                expires=int(time.time()) + 3600))
+            for name in ("second", "revocable", "setup"):
+                account = str(uuid4())
+                db.execute(insert(users).values(user_id=account, google_subject=name,
+                           email=f"{name}@example.test", display_name=None if name == "setup" else name.title()))
+                db.execute(insert(members).values(workspace_id=workspace, user_id=account,
+                           role="reviewer", status="active"))
+                db.execute(insert(sessions).values(digest=digest((f"{name}-" + REVIEWER_SESSION)[:43]),
+                           user_id=account, expires=int(time.time()) + 3600))
             now = datetime.now(timezone.utc)
             measures = json.dumps([["close", "2650.00"], ["source", "synthetic"]])
             for edition_id in ("desk-evidence", "desk-decided-evidence"):
@@ -89,7 +101,7 @@ def main():
         worker = Thread(target=poll, daemon=True)
         worker.start()
         try:
-            uvicorn.run(app, host="127.0.0.1", port=18051)
+            uvicorn.run(app, host="127.0.0.1", port=int(os.getenv("DESK_API_PORT", "18051")))
         finally:
             stop.set()
             worker.join()

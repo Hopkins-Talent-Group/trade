@@ -1,8 +1,12 @@
+import os from "node:os";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
-const frontend = "http://127.0.0.1:13051";
-const backend = "http://127.0.0.1:18051";
+const port = Number(process.env.DESK_FRONTEND_PORT ?? 13051);
+const frontend = `http://127.0.0.1:${port}`;
+const backend = `http://127.0.0.1:${Number(process.env.DESK_API_PORT ?? 18051)}`;
+process.env.DESK_TEST_DIR ??= path.join(os.tmpdir(), "desk-" + randomUUID());
 const worker = {
   TRADE_WORKER_FIXTURE_DIR:
     process.env.TRADE_WORKER_FIXTURE_DIR ??
@@ -36,7 +40,7 @@ export default defineConfig({
       url: backend + "/api/v1/health",
     },
     {
-      command: "npm run start -- --hostname 127.0.0.1 --port 13051",
+      command: `npm run start -- --hostname 127.0.0.1 --port ${port}`,
       env: { ...worker, BACKEND_ORIGIN: backend },
       url: frontend,
     },

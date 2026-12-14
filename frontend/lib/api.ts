@@ -6,7 +6,7 @@ const BASE_URL = "/api";
 export class ApiError extends Error {
   status: number;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, readonly detail?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -29,8 +29,9 @@ export async function apiRequest(
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     throw new ApiError(
-      error.detail || `API error: ${response.status}`,
+      typeof error?.detail === "string" ? error.detail : `API error: ${response.status}`,
       response.status,
+      error?.detail,
     );
   }
 
@@ -91,7 +92,7 @@ export const workspacePlans = {
     apiRequest(
       `/v1/workspaces/${encodeURIComponent(workspaceId)}/plans/${encodeURIComponent(
         planId
-      )}`
+      )}`, { cache: "no-store" }
     ),
   decide: (workspaceId: string, planId: string, body: unknown, headers?: Record<string, string>) =>
     apiRequest(
