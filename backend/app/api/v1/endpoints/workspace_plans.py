@@ -408,49 +408,54 @@ def accept_invitation(
             workspace_invitations.c.expires > now,
         )
     ).one_or_none()
+    unavailable = HTTPException(status.HTTP_404_NOT_FOUND, "Invitation unavailable.")
     if invitation is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Invitation not found or already consumed.")
+        raise unavailable
 
-    # The signed-in recipient must be the invited party.
-    user = db.execute(
-        select(users.c.email).where(users.c.user_id == user_id)
-    ).one_or_none()
-    if user is None or user.email != invitation.invited_email:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "This invitation was issued to a different email address."
+    # Only the bound recipient may claim an unused invitation. The conditional
+    # write serializes concurrent readers before either can grant membership.
+    claim = db.execute(
+        update(workspace_invitations)
+        .where(
+            workspace_invitations.c.invitation_id == invitation.invitation_id,
+            workspace_invitations.c.workspace_id == workspace_id,
+            workspace_invitations.c.token == token,
+            workspace_invitations.c.invited_email
+            == select(users.c.email).where(users.c.user_id == user_id).scalar_subquery(),
+            workspace_invitations.c.consumed_at.is_(None),
+            workspace_invitations.c.expires > int(time.time()),
         )
+        .values(consumed_at=_now())
+    )
+    if claim.rowcount != 1:
+        raise unavailable
 
-    # Idempotent: a membership already granted is not recreated.
+    role = invitation.role
     try:
-        db.execute(
-            insert(members).values(
-                workspace_id=workspace_id,
-                user_id=user_id,
-                role=invitation.role,
-                status="active",
+        # Keep the claim transaction usable after a concurrent membership
+        # insert on PostgreSQL. An invitation never upgrades an existing role.
+        with db.begin_nested():
+            db.execute(
+                insert(members).values(
+                    workspace_id=workspace_id, user_id=user_id, role=role, status="active"
+                )
             )
-        )
     except IntegrityError:
         existing = db.execute(
-            select(members.c.status).where(
+            select(members.c.status, members.c.role).where(
                 members.c.workspace_id == workspace_id,
                 members.c.user_id == user_id,
             )
         ).one_or_none()
-        if existing is None or existing.status != "active":
+        if existing is None:
             raise
+        if existing.status != "active":
+            raise unavailable
+        role = existing.role
 
-    db.execute(
-        update(workspace_invitations)
-        .where(workspace_invitations.c.token == token)
-        .values(consumed_at=_now())
-    )
     db.commit()
     return MembershipResponse(
-        workspace_id=workspace_id,
-        user_id=user_id,
-        role=invitation.role,
-        status="active",
+        workspace_id=workspace_id, user_id=user_id, role=role, status="active"
     )
 
 

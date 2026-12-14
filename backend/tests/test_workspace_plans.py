@@ -8,6 +8,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Barrier
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
@@ -887,7 +888,7 @@ class WorkspacePlansTests(unittest.TestCase):
         self.assertEqual(body["role"], "reviewer")
         self.assertEqual(body["status"], "active")
 
-    def test_accept_wrong_email_forbidden(self):
+    def test_accept_wrong_email_is_indistinguishable_from_unknown(self):
         with self.Session() as db:
             token = "accept-wrong-token"
             db.execute(
@@ -907,7 +908,50 @@ class WorkspacePlansTests(unittest.TestCase):
             invitee,
             f"/api/v1/workspaces/ws-alpha/invitations/{token}/accept",
         )
-        self.assertEqual(response.status_code, 403)
+        missing = self._post(invitee, "/api/v1/workspaces/ws-alpha/invitations/unknown/accept")
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json(), missing.json())
+        with self.Session() as db:
+            self.assertIsNone(db.scalar(select(workspace_invitations.c.consumed_at)))
+
+    def test_invite_single_use_when_both_requests_read_before_claim(self):
+        base = "/api/v1/workspaces/ws-alpha/invitations"
+        token = self._post(self.client, base, json={"invited_email": "invitee@example.test"}).json()["token"]
+        clients = [self._as("user-invitee") for _ in range(2)]
+        readers = Barrier(2, timeout=10)
+
+        def pause_after_read(conn, cursor, statement, parameters, context, many):
+            if statement.lstrip().upper().startswith("SELECT") and "FROM workspace_invitations" in statement:
+                readers.wait()
+
+        event.listen(self.engine, "after_cursor_execute", pause_after_read)
+        try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(
+                    lambda client: self._post(client, f"{base}/{token}/accept").status_code,
+                    clients,
+                ))
+        finally:
+            event.remove(self.engine, "after_cursor_execute", pause_after_read)
+        self.assertEqual(sorted(results), [200, 404])
+        with self.Session() as db:
+            self.assertIsNotNone(db.scalar(select(workspace_invitations.c.consumed_at)))
+            self.assertEqual(db.scalars(select(members.c.role).where(
+                members.c.user_id == "user-invitee"
+            )).all(), ["reviewer"])
+
+    def test_existing_membership_retains_actual_role(self):
+        base = "/api/v1/workspaces/ws-alpha/invitations"
+        token = self._post(self.client, base, json={
+            "invited_email": "invitee@example.test", "role": "owner"
+        }).json()["token"]
+        with self.Session.begin() as db:
+            db.execute(insert(members).values(
+                workspace_id="ws-alpha", user_id="user-invitee", role="viewer", status="active"
+            ))
+        result = self._post(self._as("user-invitee"), f"{base}/{token}/accept")
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json()["role"], "viewer")
 
     def test_accept_unknown_token_404(self):
         invitee = self._as("user-invitee")
