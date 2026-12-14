@@ -62,6 +62,18 @@ class AccountTests(unittest.TestCase):
         token = jwt.encode(dict(payload, **claims), self.key, algorithm="RS256", headers={"kid": "test"})
         return self.client.post("/api/v1/auth/google", json={"credential": token})
 
+    def test_google_key_outage_does_not_create_session_and_fresh_login_recovers(self):
+        nonce = self.challenge()
+        with patch.object(google_keys, "get_signing_key_from_jwt",
+                          side_effect=jwt.exceptions.PyJWKClientConnectionError("synthetic timeout")):
+            failed = self.login(nonce)
+        self.assertEqual(failed.status_code, 503)
+        self.assertEqual(failed.json()["detail"], "Google verification is temporarily unavailable.")
+        self.assertNotIn(SESSION, self.client.cookies)
+        self.assertEqual(self.client.get("/api/v1/auth/session").status_code, 401)
+        self.assertEqual(self.login(self.challenge()).status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/auth/session").status_code, 200)
+
     def test_one_time_verified_login_and_private_onboarding(self):
         nonce = self.challenge()
         challenge_key = self.client.cookies[CHALLENGE]

@@ -10,8 +10,8 @@ DATA_DIR="$HOME/trade-data"
 DOMAIN="vitrixlab.pythonanywhere.com"
 FRONTEND_ORIGIN="https://trade.thekeithhopkins.com"
 ZIP="${1:-$HOME/trade-backend.zip}"
-# Artifact built from 92cf42b; rebuild and update this value when the backend changes.
-EXPECTED_SHA="f24c9a6b85900d60559dd924da016527fc735ca0e7ed9c128c4a2f1a127fd9d0"
+# Artifact built from dbadc24; rebuild and update this value when the backend changes.
+EXPECTED_SHA="15dc555fedf1e15e03ee32929369300f9f40d9292249225e38d58a68bc8653b8"
 PYTHON="$APP_DIR/.venv/bin/python"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
