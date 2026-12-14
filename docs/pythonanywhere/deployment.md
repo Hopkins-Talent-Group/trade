@@ -17,32 +17,63 @@ Checked 2 December 2026 against the provider's published limits.
 | Restricted outbound HTTP(S) | The collector uses `api.gold-api.com`, `api.frankfurter.dev` and `api.binance.us`. All three appear on the free-account allowlist. Verify provider responses from the chosen region. Other quote providers in the Next.js frontend are contacted by Vercel. [Outbound allowlist](https://www.pythonanywhere.com/whitelist/) |
 | Background jobs | New free accounts have no scheduled tasks. Always-on workers require a paid account. Accounts created before 15 January 2026 in the US or 8 January 2026 in the EU retain one daily task and MySQL. The five-minute VPS collector, Redis and Celery are outside this profile. [Scheduled tasks](https://help.pythonanywhere.com/pages/ScheduledTasks/) · [Always-on tasks](https://help.pythonanywhere.com/pages/AlwaysOnTasks/) · [Free accounts](https://help.pythonanywhere.com/pages/FreeAccountsFeatures/) |
 
-## Install the API
+## Sync backend development with Git
 
-To build the upload ZIP from a committed revision, run these commands from the repository root. The archive contains the API source, the ASGI launcher, the pinned web requirements and the deployment and Google sign-in guides.
+Use the [issue #55 console checkout](https://github.com/vitrixLab/trade/issues/55#pythonanywhere-bash-console-sync) in a PythonAnywhere Bash console. For the first checkout only, run the following command. Leave any existing directory intact.
 
 ```bash
-mkdir -p build/pythonanywhere
-git archive --format=zip --output=build/pythonanywhere/trade-backend.zip HEAD -- \
-  backend/app backend/pa_site.py backend/requirements-pythonanywhere.txt \
-  docs/pythonanywhere/deployment.md docs/pythonanywhere/frontend-integration-report.md \
-  docs/vercel/deployment-report.md frontend/docs/GOOGLE_SIGN_IN.md
+git clone --depth 1 --single-branch --branch fix/55-pythonanywhere-backend https://github.com/vitrixLab/trade.git "$HOME/trade-sync"
 ```
 
-1. Upload `trade-backend.zip` to your home directory using the Files page. Open a Bash console on PythonAnywhere and run the following. A checkout containing this revision at `~/trade` can start at the `cd` command.
+For subsequent updates, run this block. It stops on edits, a changed remote or tracking branch, or a history that cannot fast-forward. Compare the printed commit with the PR head. The checkout contains the backend, its launcher and the Python 3.11 web requirements. Syncing leaves the running app, its environment and private SQLite data alone.
+
+```bash
+(
+  set -eu
+  dir="$HOME/trade-sync"
+  branch=fix/55-pythonanywhere-backend
+  test ! -L "$dir" && test ! -L "$dir/.git" || exit 1
+  test -d "$dir/.git"
+  cd "$dir"
+  test "$(git remote get-url origin)" = https://github.com/vitrixLab/trade.git
+  test "$(git symbolic-ref --short HEAD)" = "$branch"
+  test "$(git rev-parse --abbrev-ref '@{u}')" = "origin/$branch"
+  edits=$(git status --porcelain --untracked-files=all)
+  test -z "$edits" || { echo "Preserve local edits before syncing." >&2; exit 1; }
+  git fetch --no-tags origin "refs/heads/$branch:refs/remotes/origin/$branch"
+  git merge-base --is-ancestor HEAD "origin/$branch"
+  git merge --ff-only --no-overwrite-ignore "origin/$branch"
+  git rev-parse HEAD
+)
+```
+
+## Install the API
+
+Only proceed for an approved deployment on a confirmed account with an available ASGI slot. Check both `pa webapp list` and `pa website get`. Preserve any existing WSGI site. Use a separate release checkout at `~/trade` and record the full approved main commit from the successful CI run. Never point the worker at the development checkout.
+
+1. For a new installation, set `RELEASE_SHA` to that full commit. Stop if `~/trade` already exists. Run each installation step only after the previous one succeeds.
 
    ```bash
-   mkdir -p "$HOME/trade"
-   unzip -o "$HOME/trade-backend.zip" -d "$HOME/trade"
-   cd "$HOME/trade/backend"
-   python3.11 -m venv .venv
-   .venv/bin/python -m pip install --no-cache-dir -r requirements-pythonanywhere.txt
-   .venv/bin/python -m pip check
+   (
+     set -eu
+     : "${RELEASE_SHA:?Set the approved main commit first}"
+     test ! -e "$HOME/trade"
+     git clone --single-branch --branch main https://github.com/vitrixLab/trade.git "$HOME/trade"
+     cd "$HOME/trade"
+     git merge-base --is-ancestor "$RELEASE_SHA" origin/main
+     git switch --detach "$RELEASE_SHA"
+     test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+     cd backend
+     python3.11 -m venv .venv
+     .venv/bin/python -m pip install --no-cache-dir -r requirements-pythonanywhere.txt
+     .venv/bin/python -m pip check
+   )
    ```
 
 2. Set the domain for your account. US accounts use `$USER.pythonanywhere.com` and EU accounts use `$USER.eu.pythonanywhere.com`. Initialize the state directory with your assigned domain.
 
    ```bash
+   cd "$HOME/trade/backend"
    trade_domain="$USER.pythonanywhere.com"  # EU: "$USER.eu.pythonanywhere.com"
    .venv/bin/python pa_site.py init "$trade_domain"
    ```
@@ -92,19 +123,35 @@ The deployed app uses a Google Identity Services button on Vercel. FastAPI issue
 
 1. **Create the Google web client.** Open Google Auth Platform. Set the app name and support email under **Branding** and choose **External** under **Audience** for personal Gmail accounts. You can add your Gmail address under **Test users** during rollout. Under **Clients**, create or select a **Web application** and add exactly `https://trade-coral-ten.vercel.app` under **Authorized JavaScript origins**. Leave **Authorized redirect URIs** empty for this flow. Copy the public **Client ID** ending in `.apps.googleusercontent.com`. The browser callback uses the client ID alone. [Google client setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
 
-2. **Upload and install the update.** Upload `trade-backend.zip` to `/home/vitrixlab/` using PythonAnywhere **Files**. In a Bash console, confirm the existing web command uses `~/trade/backend/pa_site.py serve`. For the standard deployment layout below, take a consistent database backup before initializing the new code. If your `DATABASE_URL` points to a different SQLite file, use that path for the backup.
+2. **Verify the release checkout.** Confirm the registered ASGI command uses `~/trade/backend/pa_site.py serve`. Stop if the location is unmanaged, dirty or points to another repository. Preserve any older installation for a separately approved migration. Record the running revision, virtual environment and effective database. Back up settings and the actual SQLite file privately and verify restore on a copy. Set `RELEASE_SHA` to the full approved main commit and `SQLITE_FILE` to the confirmed database path. Stop writes before updating.
 
    ```bash
-   pa website get --domain vitrixlab.pythonanywhere.com
-   backup_dir=$(mktemp -d "$HOME/trade-data/backup-google-XXXXXXXX")
-   cp -p "$HOME/trade-data/.env" "$backup_dir/.env"
-   sqlite3 -readonly "$HOME/trade-data/research.sqlite" ".backup '$backup_dir/research.sqlite'"
-
-   python3.11 -m zipfile -e "$HOME/trade-backend.zip" "$HOME/trade"
-   cd "$HOME/trade/backend"
-   .venv/bin/python -m pip install --no-cache-dir -r requirements-pythonanywhere.txt
-   .venv/bin/python -m pip check
+   (
+     set -eu
+     umask 077
+     : "${RELEASE_SHA:?Set approved main commit}" "${SQLITE_FILE:?Set verified SQLite path}"
+     cd "$HOME/trade"
+     test -d .git
+     test "$(git remote get-url origin)" = https://github.com/vitrixLab/trade.git
+     edits=$(git status --porcelain)
+     test -z "$edits"
+     git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+     git merge-base --is-ancestor "$RELEASE_SHA" origin/main
+     git merge-base --is-ancestor HEAD "$RELEASE_SHA"
+     backup_dir=$(mktemp -d "$HOME/trade-data/backup-google-XXXXXXXX")
+     git rev-parse HEAD > "$backup_dir/previous-commit"
+     cp -p "$HOME/trade-data/.env" "$backup_dir/.env"
+     sqlite3 -readonly "$SQLITE_FILE" ".backup '$backup_dir/research.sqlite'"
+     test "$(sqlite3 -readonly "$backup_dir/research.sqlite" 'PRAGMA integrity_check')" = ok
+     git switch --detach --no-overwrite-ignore "$RELEASE_SHA"
+     test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+     cd backend
+     .venv/bin/python -m pip install --no-cache-dir -r requirements-pythonanywhere.txt
+     .venv/bin/python -m pip check
+   )
    ```
+
+   If checks fail, stop before initialization. For rollback, keep writes paused, switch the release checkout back to the recorded commit, restore the previous environment and settings, and restore the verified database backup if migration requires it. Reload the confirmed ASGI site and recheck health and authentication before resuming writes.
 
 3. **Configure the backend.** Run `nano ~/trade-data/.env`. Add or update the following entries once, replacing the client ID with the one you copied. Keep the generated `SECRET_KEY`, database path, allowed hosts and market settings. The launcher reads this file from `~/trade-data`. Vercel gets the public client ID from the backend's challenge response.
 
@@ -134,7 +181,7 @@ The deployed app uses a Google Identity Services button on Vercel. FastAPI issue
 
 | What you see | What to check |
 | --- | --- |
-| PythonAnywhere returns 404 for `/auth/methods` under `/api/v1` | Check the ASGI command and ZIP extraction path, then reload the worker. If only Vercel returns 404, check its production `BACKEND_ORIGIN` and redeploy. |
+| PythonAnywhere returns 404 for `/auth/methods` under `/api/v1` | Check the ASGI command and release checkout path, then reload the worker. If only Vercel returns 404, check its production `BACKEND_ORIGIN` and redeploy. |
 | The methods endpoint returns `"google":false` | Check the client ID in `~/trade-data/.env` and reload PythonAnywhere. |
 | Challenge returns 403, or Google reports an origin mismatch | Match the browser origin, `AUTH_FRONTEND_ORIGIN` and the Google client's authorized JavaScript origin exactly. Use the canonical Vercel URL with no trailing slash in either setting. |
 | Login returns 503 with “Google verification is temporarily unavailable” | From PythonAnywhere Bash, run `curl -fsS -o /dev/null -w '%{http_code}\n' https://www.googleapis.com/oauth2/v3/certs`. Expect 200. This is the signing-key endpoint the API needs on the free account. [PythonAnywhere outbound allowlist](https://www.pythonanywhere.com/whitelist/) |
