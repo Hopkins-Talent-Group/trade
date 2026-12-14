@@ -74,7 +74,7 @@ test("replay reaches review or rejects with zero pairs and preserves exact evide
       expect(outcome.candidatePairs).toEqual([]);
       expect(outcome.research).toBeUndefined();
     }
-    const link = card.getByRole("link", { name: "View " + status + " run evidence" });
+    const link = card.getByRole("link", { name: "View evidence for " + status + " run" });
     await expect(link).toHaveAttribute("href", outcome.evidenceLink);
     await link.click();
     const evidence = page.getByRole("region", { name: success ? "Completed run evidence" : "Failed run evidence" });

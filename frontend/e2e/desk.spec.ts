@@ -227,7 +227,7 @@ test.describe("Desk review recovery", () => {
     });
     await page.route(plans + "/" + id, route => route.abort());
     await submit.click();
-    await expect(page.getByRole("alert")).toContainText("Cannot confirm");
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("Cannot confirm");
     await expect(submit).toBeDisabled();
     await page.reload();
     await expect(page.getByRole("region", { name: "Plan detail" })).toContainText("Read once");
@@ -244,7 +244,7 @@ test.describe("Desk review recovery", () => {
     });
     for (const message of ["Check reason", "Conflict", "No decision found"]) {
       await submit.click();
-      await expect(page.getByRole("alert")).toContainText(message);
+      await expect(page.getByRole("main").getByRole("alert")).toContainText(message);
       await expect(page.locator("#decision-reason-desk-plan")).toHaveValue("Preserve this");
     }
     expect(keys).toHaveLength(3);
@@ -264,7 +264,7 @@ test.describe("Desk review recovery", () => {
     expect(before.status()).toBe(200);
     fixtureSQL("UPDATE workspace_members SET status='revoked' WHERE user_id IN (SELECT user_id FROM users WHERE google_subject='revocable')");
     const [post] = await Promise.all([page.waitForResponse(url + "/decisions"), submit.click()]);
-    await expect(page.getByRole("alert")).toContainText("unavailable");
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("unavailable");
     const after = await page.request.get(url);
     for (const response of [before, after, post]) {
       expect(response.headers()["cache-control"]).toMatch(/private.*no-store/);
@@ -284,7 +284,7 @@ test.describe("Desk review recovery", () => {
     const submit = await prepare(page, "desk-plan", "Forbidden");
     await page.route(plans + "/desk-plan/decisions", route => route.fulfill({ status: 403 }), { times: 1 });
     await submit.click();
-    await expect(page.getByRole("alert")).toContainText("Permission");
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("Permission");
     await expect(page.getByText("Synthetic gold bar")).toHaveCount(0);
     await page.getByRole("button", { name: "Recheck access" }).click();
     const again = await prepare(page, "desk-plan", "Expired");
@@ -292,5 +292,79 @@ test.describe("Desk review recovery", () => {
     await again.click();
     await expect(page).toHaveURL(/login\?next=.*plan%3Ddesk-plan/);
     await expect(page.getByText("Synthetic gold bar")).toHaveCount(0);
+  });
+});
+
+test.describe("Review navigation", () => {
+  test.skip(!process.env.DESK_TEST_DIR, "Requires isolated Desk fixtures.");
+
+  test("setup restores workspace, decision filter, cursor and detail", async ({ page, context }) => {
+    await context.addCookies([{
+      name: "trade_web_session", value: ("setup-" + REVIEWER_SESSION).slice(0, 43), url: DESK,
+    }]);
+    const workspace = await workspaceId(page);
+    const target = DESK + "/workspaces/" + workspace + "/reviews?status=decided&cursor=desk-plan&plan=desk-decided";
+    await page.goto(target);
+    await page.getByLabel("Your name").fill("New reviewer");
+    await page.getByLabel("Workspace name").fill("New research");
+    await page.getByRole("button", { name: "Create workspace" }).click();
+    await expect(page).toHaveURL(target);
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Plan detail" })).toContainText("silver quote");
+  });
+
+  test("rejects external and encoded external return destinations", async ({ page }) => {
+    for (const next of ["//example.invalid", "https://example.invalid", "%2F%2Fexample.invalid"]) {
+      await page.goto(DESK + "/login?next=" + encodeURIComponent(next));
+      await page.locator("#test-username").fill("admin");
+      await page.locator("#test-password").fill(process.env.DESK_PREVIEW_PASSWORD!);
+      await page.getByText("Sign in to test workspace").click();
+      await expect(page).toHaveURL(DESK + "/account");
+      await page.context().clearCookies();
+    }
+  });
+
+  test("a delayed decision response cannot replace a different workspace", async ({ page }) => {
+    const { plans } = await openReviewer(page);
+    const submit = await prepare(page, "desk-plan", "Delayed");
+    let release!: () => void;
+    const waiting = new Promise<void>(resolve => { release = resolve; });
+    await page.route(plans + "/desk-plan/decisions", async route => {
+      await waiting;
+      await route.fulfill({ status: 409 });
+    });
+    await Promise.all([page.waitForRequest(plans + "/desk-plan/decisions"), submit.click()]);
+    await page.goto(DESK + "/workspaces/inaccessible/reviews");
+    release();
+    await expect(page).toHaveURL(/inaccessible\/reviews$/);
+    await expect(page.getByText("Synthetic gold bar")).toHaveCount(0);
+  });
+
+  test("21 tied submissions occur once and a stale bookmarked cursor returns to page one", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    const { queue } = await openReviewer(page);
+    fixtureSQL(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<21)
+      INSERT INTO transaction_plans(plan_id, workspace_id, submitted_by, submitted_at, status, summary, payload)
+      SELECT printf('tie-%02d', i), workspace_id, submitted_by, '2030-01-01 12:00:00.000000',
+        'submitted', 'Fixture '||i, payload FROM transaction_plans, n WHERE plan_id='desk-plan'`);
+    await page.reload();
+    const ids = () => page.locator("li.queue-row").evaluateAll(rows => rows.map(row => row.id));
+    const first = await ids();
+    expect(first).toHaveLength(20);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.getByRole("link", { name: "Next page" }).click();
+    await expect(page).toHaveURL(/cursor=tie-02/);
+    await page.reload();
+    const all = [...first, ...await ids()];
+    expect(new Set(all).size).toBe(all.length);
+    expect(all.filter(id => id.startsWith("tie-"))).toHaveLength(21);
+    await page.goto(queue + "?cursor=desk-plan");
+    await expect(page).toHaveURL(queue);
+    await expect(page.locator("li.queue-row")).toHaveCount(20);
+    await expect(page.getByText("No plans awaiting review.")).toHaveCount(0);
+    await page.getByRole("link", { name: "Decided", exact: true }).click();
+    await expect(page).toHaveURL(queue + "?status=decided");
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Decided plans" })).toBeVisible();
   });
 });

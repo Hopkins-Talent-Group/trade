@@ -208,6 +208,10 @@ export default async function ReviewsPage({
   }
 
   const queue = result.value;
+  if (cursor && queue.plans.length === 0) {
+    // A bookmarked page may disappear after any reviewer decides its last row.
+    redirect(reviewPath(workspace_id, status, undefined, planId));
+  }
   const selected = detail?.ok ? detail.value : null;
   const isDecided = status === "decided";
   const heading = status === "all" ? "All plans" : isDecided ? "Decided plans" : "Review queue";
@@ -235,8 +239,16 @@ export default async function ReviewsPage({
             : ""}
         </p>
       </header>
+      <nav className="queue-filters" aria-label="Review filters">
+        {statuses.map(filter => (
+          <Link key={filter} href={reviewPath(workspace_id, filter)}
+            aria-current={filter === status ? "page" : undefined}>
+            {filter === "pending" ? "Pending" : filter === "decided" ? "Decided" : "All"}
+          </Link>
+        ))}
+      </nav>
       {selected && (
-        <section className="queue-row" aria-label="Plan detail">
+        <section className="queue-row plan-detail" aria-label="Plan detail">
           <div className="queue-row-body">
             <h2>{selected.summary}</h2>
             <p>Submitted <time dateTime={selected.submitted_at}>{selected.submitted_at}</time></p>
