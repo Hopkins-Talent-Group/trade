@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { ApiError, workspacePlans } from "@/lib/api";
 
 type Outcome = "approved" | "rejected";
@@ -21,20 +20,20 @@ export function EvidenceList({ evidence }: { evidence?: CitedEvidence[] }) {
   if (!evidence || evidence.length === 0) return null;
   return (
     <div className="evidence-cited" aria-label="Cited evidence">
-      <h4>Cited evidence</h4>
+      <h3>Cited evidence</h3>
       <ul>
         {evidence.map(edition => (
           <li key={edition.edition_id}>
             <p>{edition.source}</p>
             <p className="field-hint">
-              Citation {edition.legacy_edition_id ?? edition.edition_id}
+              Citation {edition.edition_id}{edition.legacy_edition_id && ` (legacy ${edition.legacy_edition_id})`}
             </p>
             <p className="field-hint">
               {edition.observed_at ? (
                 <>
                   Observed{" "}
                   <time dateTime={edition.observed_at}>
-                    {new Date(edition.observed_at).toLocaleString()}
+                    {edition.observed_at}
                   </time>
                 </>
               ) : (
@@ -62,18 +61,18 @@ export function EvidenceList({ evidence }: { evidence?: CitedEvidence[] }) {
 export function DecisionForm({
   workspaceId,
   planId,
+  detailPath,
   evidence,
 }: {
   workspaceId: string;
   planId: string;
+  detailPath: string;
   evidence: CitedEvidence[];
 }) {
   const [outcome, setOutcome] = useState<Outcome | "">("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [decided, setDecided] = useState(false);
-  const router = useRouter();
   // Stable per mount: a retry after a lost response reuses the same key.
   const [idempotencyKey] = useState<string>(() =>
     `decide-${planId}-${crypto.randomUUID()}`
@@ -95,27 +94,15 @@ export function DecisionForm({
       await workspacePlans.decide(workspaceId, planId, { outcome, reason }, {
         "Idempotency-Key": idempotencyKey,
       });
-      setDecided(true);
-      router.refresh();
+      window.location.replace(detailPath);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Decision could not be recorded.");
       if (err instanceof ApiError && (err.status === 409 || err.status === 403)) {
-        router.refresh();
+        window.location.reload();
       }
     } finally {
       setBusy(false);
     }
-  }
-
-  if (decided) {
-    return (
-      <div className="decision-recorded" aria-live="polite">
-        <span role="img" aria-hidden="true">
-          {"\u2705"}
-        </span>{" "}
-        Decision recorded.
-      </div>
-    );
   }
 
   return (

@@ -98,12 +98,21 @@ test("an eligible reviewer must choose an outcome and can decide once", async ({
   await plan.getByLabel("Reject", { exact: true }).check();
   await plan.getByLabel("Reason for decision").fill("Synthetic review found a stale close.");
   await plan.getByRole("button", { name: "Record decision" }).click();
+  const saved = page.getByRole("region", { name: "Plan detail" });
+  await expect(saved).toContainText("Synthetic review found a stale close.");
+  await expect(page).toHaveURL(/plan=desk-reviewer-plan/);
+  await page.reload();
+  await expect(saved).toContainText("Citation desk-evidence");
+  await expect(saved).toContainText("Reviewer");
+  await expect(saved.locator(".decision-recorded time")).toHaveAttribute("datetime", /^\d{4}-/);
   await expect(plan).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Record decision" })).toHaveCount(1);
   await page.goto(`${DESK}/workspaces/${workspace}/reviews?status=decided`);
   const decided = page.locator("li").filter({ hasText: "Synthetic copper quote review" });
   await expect(decided.getByText("rejected", { exact: true })).toBeVisible();
   await expect(decided.getByText("Synthetic review found a stale close.")).toBeVisible();
+  await decided.getByText("View plan and decision").click();
+  await expect(saved).toContainText("Synthetic review found a stale close.");
 });
 
 test("the submitter sees the read-only decision state", async ({ page }) => {

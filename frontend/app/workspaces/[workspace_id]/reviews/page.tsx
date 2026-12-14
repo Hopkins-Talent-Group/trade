@@ -52,29 +52,30 @@ function cursorValue(value: string | undefined) {
   return value && /^[A-Za-z0-9_-]{1,128}$/.test(value) ? value : undefined;
 }
 
-function reviewPath(workspaceId: string, status: StatusFilter, cursor?: string | null) {
+function reviewPath(workspaceId: string, status: StatusFilter, cursor?: string | null, plan?: string) {
   const params = new URLSearchParams();
   if (status !== "pending") params.set("status", status);
   if (cursor) params.set("cursor", cursor);
+  if (plan) params.set("plan", plan);
   const search = params.toString();
   return `/workspaces/${encodeURIComponent(workspaceId)}/reviews${search ? `?${search}` : ""}`;
 }
 
-type QueueResult =
-  | { ok: true; queue: QueuePage }
-  | { ok: false; reason: "unauthorized" | "denied" | "missing" | "unavailable" };
+type ReadError = { ok: false; reason: "unauthorized" | "denied" | "missing" | "unavailable" };
 
-async function fetchQueue(
+async function readPlans<T>(
   workspaceId: string,
   session: string | undefined,
   status: StatusFilter,
-  cursor: string | undefined
-): Promise<QueueResult> {
+  cursor: string | undefined,
+  plan?: string
+): Promise<{ ok: true; value: T } | ReadError> {
   const params = new URLSearchParams({ status, limit: "20" });
   if (cursor) params.set("cursor", cursor);
+  const target = plan ? `/${encodeURIComponent(plan)}` : `?${params}`;
   try {
     const response = await fetch(
-      `${backendOrigin().origin}/api/v1/workspaces/${encodeURIComponent(workspaceId)}/plans?${params}`,
+      `${backendOrigin().origin}/api/v1/workspaces/${encodeURIComponent(workspaceId)}/plans${target}`,
       {
         headers: session ? { Cookie: `trade_web_session=${session}` } : {},
         cache: "no-store",
@@ -86,10 +87,21 @@ async function fetchQueue(
     if (response.status === 403) return { ok: false, reason: "denied" };
     if (response.status === 404) return { ok: false, reason: "missing" };
     if (!response.ok) return { ok: false, reason: "unavailable" };
-    return { ok: true, queue: (await response.json()) as QueuePage };
+    return { ok: true, value: (await response.json()) as T };
   } catch {
     return { ok: false, reason: "unavailable" };
   }
+}
+
+function RecordedDecision({ decision }: { decision: NonNullable<PendingPlan["decision"]> }) {
+  return (
+    <div className="decision-recorded" aria-label="Recorded decision">
+      <p><strong>{decision.outcome}</strong>{" "}{decision.reason}</p>
+      <p className="field-hint">
+        Reviewer · <time dateTime={decision.decided_at}>{decision.decided_at}</time>
+      </p>
+    </div>
+  );
 }
 
 function blockedMessage(reason: string | undefined) {
@@ -141,13 +153,15 @@ export default async function ReviewsPage({
   searchParams,
 }: {
   params: Promise<{ workspace_id: string }>;
-  searchParams: Promise<{ status?: string; cursor?: string }>;
+  searchParams: Promise<{ status?: string; cursor?: string; plan?: string }>;
 }) {
   const { workspace_id } = await params;
   const requested = await searchParams;
   const status = statusFilter(requested.status);
   const cursor = cursorValue(requested.cursor);
-  const here = reviewPath(workspace_id, status, cursor);
+  const planId = typeof requested.plan === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(requested.plan)
+    ? requested.plan : undefined;
+  const here = reviewPath(workspace_id, status, cursor, planId);
   const access = await readAccess();
 
   if (access.unavailable) {
@@ -168,7 +182,11 @@ export default async function ReviewsPage({
   }
 
   const session = (await cookies()).get("trade_web_session")?.value;
-  const result = await fetchQueue(workspace_id, session, status, cursor);
+  const detail = planId
+    ? await readPlans<PendingPlan>(workspace_id, session, status, undefined, planId)
+    : null;
+  const result = detail && !detail.ok ? detail
+    : await readPlans<QueuePage>(workspace_id, session, status, cursor);
 
   if (!result.ok) {
     if (result.reason === "unauthorized") {
@@ -188,7 +206,8 @@ export default async function ReviewsPage({
     );
   }
 
-  const { queue } = result;
+  const queue = result.value;
+  const selected = detail?.ok ? detail.value : null;
   const isDecided = status === "decided";
   const heading = status === "all" ? "All plans" : isDecided ? "Decided plans" : "Review queue";
   const emptyMessage =
@@ -214,6 +233,19 @@ export default async function ReviewsPage({
             : ""}
         </p>
       </header>
+      {selected && (
+        <section className="queue-row" aria-label="Plan detail">
+          <div className="queue-row-body">
+            <h2>{selected.summary}</h2>
+            <p>Submitted <time dateTime={selected.submitted_at}>{selected.submitted_at}</time></p>
+            {selected.decision
+              ? <RecordedDecision decision={selected.decision} />
+              : <p>Awaiting review</p>}
+            <EvidenceList evidence={selected.evidence_editions} />
+            <Link href={reviewPath(workspace_id, status, cursor)}>Back to list</Link>
+          </div>
+        </section>
+      )}
       <section className="plan-queue" aria-label={`${heading} plans`}>
         {queue.plans.length === 0 ? (
           <p className="queue-empty">{emptyMessage}</p>
@@ -224,7 +256,10 @@ export default async function ReviewsPage({
               return (
                 <li key={plan.plan_id} id={plan.plan_id} className="queue-row">
                   <div className="queue-row-body">
-                    <h3>{plan.summary}</h3>
+                    <h2>{plan.summary}</h2>
+                    <Link href={reviewPath(workspace_id, status, cursor, plan.plan_id)}>
+                      View plan and decision
+                    </Link>
                     <p className="field-hint">
                       Submitted{" "}
                       <time dateTime={plan.submitted_at}>
@@ -234,24 +269,14 @@ export default async function ReviewsPage({
                     </p>
                     {decision ? (
                       <>
-                        <div className="decision-recorded" aria-label="Recorded decision">
-                          <p>
-                            <strong>{decision.outcome}</strong>{" "}
-                            {decision.reason}
-                          </p>
-                          <p className="field-hint">
-                            Decided by {decision.reviewer_id}{" "}
-                            <time dateTime={decision.decided_at}>
-                              {new Date(decision.decided_at).toLocaleString()}
-                            </time>
-                          </p>
-                        </div>
+                        <RecordedDecision decision={decision} />
                         <EvidenceList evidence={plan.evidence_editions} />
                       </>
                     ) : plan.review_eligibility?.eligible ? (
                       <DecisionForm
                         workspaceId={workspace_id}
                         planId={plan.plan_id}
+                        detailPath={reviewPath(workspace_id, status, cursor, plan.plan_id)}
                         evidence={plan.evidence_editions ?? []}
                       />
                     ) : (

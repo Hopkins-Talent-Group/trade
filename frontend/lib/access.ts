@@ -32,6 +32,8 @@ export function returnPath(value: unknown) {
   if (status && reviewStatuses.has(status)) query.set("status", status);
   const cursor = params.get("cursor");
   if (cursor && /^[A-Za-z0-9_-]{1,128}$/.test(cursor)) query.set("cursor", cursor);
+  const plan = params.get("plan");
+  if (plan && /^[A-Za-z0-9_-]{1,64}$/.test(plan)) query.set("plan", plan);
   const search = query.toString();
   return `/workspaces/${match[1]}/reviews${search ? `?${search}` : ""}`;
 }
