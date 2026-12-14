@@ -4,6 +4,47 @@
 The development checkout combines the changes for testing. Use the individual branches for review.
 Main at the time of assembly was `dbadc24a0553dc1c8851c63d885ce0bd3b7841ee`. No integration decision is implied.
 
+## P0 workflow revision, 14 December 2026
+
+Branch `agent1/51-p0-workflow` starts from the published review candidate
+`771aa07` and includes the desk UI from `d3090db` (cherry-picked as `d4f60d1`).
+It addresses the remaining P0 findings recorded in issue 53.
+
+- Review links survive sign-in. The return path allows only a workspace id,
+  `status` of `pending`, `decided` or `all`, and a bounded cursor. The review
+  queue keeps the filter and cursor, shows pagination, and distinguishes an
+  unauthorized, denied, missing or unavailable workspace instead of showing an
+  empty queue.
+- The backend returns `review_eligibility` per plan. Only a reviewer who did not
+  submit the plan sees the decision form. Owners and submitters see a read-only
+  explanation. The form starts with no outcome, requires an explicit choice and
+  reason, refreshes after a decision, and refreshes on a 403 or 409 conflict.
+- Desk navigation wraps at 320px, the 11px section label moved from `#788680`
+  to `#5b6b63` (at least 4.5:1 on the sidebar), and worker-run evidence links use
+  names that begin with their visible text.
+
+Local checks on this branch: 165 backend tests passed with 1 skipped and 4190
+subtests; `test_workspace_plans.py` includes 52 passed and 1 skipped. Frontend lint,
+`tsc --noEmit` and `next build` passed. Six Desk Playwright tests passed with the
+isolated preview, including the 320px and contrast checks, deep-link return,
+reviewer decision, submitter read-only state and private replay.
+
+Reproduce the Desk suite with the pinned synthetic worker inputs:
+
+```powershell
+$env:TRADE_WORKER_FIXTURE_DIR = (Resolve-Path build/agent1-week2-ui/build/worker-fixture).Path
+$env:TRADE_WORKER_REPLAY_ROOT = (Resolve-Path build/issue-43-portable-review).Path
+$env:DESK_PREVIEW_PASSWORD = "a temporary local password"
+Set-Location frontend
+npm.cmd run build
+npx.cmd playwright test --config playwright.desk.config.ts
+```
+
+The preview configuration starts `serve_desk.py` on 18051 and the built
+frontend on 13051, then removes its temporary database. The `tsc` check also
+covers the generated route types; the earlier `RouteContext` report was from a
+stale `.next` type directory.
+
 | Scope | Local branch | Starting revision | Tested revision | Parent |
 | --- | --- | --- | --- | --- |
 | Order and API | `agent1/51-costs` | `bfa769d47b6577e90f4188a573a62ec4e016ea28` | `5391118884aa5d52e7d5bea7f269a416994560aa` | `c086df00b6bd8ba06cab8b36a0845453429f7b3c` |

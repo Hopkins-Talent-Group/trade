@@ -3,7 +3,7 @@
 .brand,.bar,.nav a,.bottom a,.kicker,.hero a,.sprint>div:first-child,.sprint a,.heading,.action,.queue header,.queue footer a,.form,.row,.tag{display:flex;align-items:center;gap:10px}
 .brand{height:78px;padding:0 10px;font-size:20px;font-weight:700;letter-spacing:-1px}
 .label,.kicker,.cols,.sprint>div:first-child{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.35px}
-.label{margin:35px 13px 13px;color:#788680}
+.label{margin:35px 13px 13px;color:#5b6b63}
 .nav{display:grid;gap:6px;align-items:stretch}
 .nav a,.bottom a{padding:12px 13px;color:#50625a;border-radius:9px;gap:12px;font-weight:500;white-space:nowrap}
 .nav a:hover,.nav a[aria-current=page],.bottom a:hover{background:#e5f2eb;color:#105b42;text-decoration:none}
@@ -82,6 +82,7 @@
 .grid{grid-template-columns:1fr;gap:15px}.heading{margin-bottom:18px}.heading h1{font-size:26px}.heading .action{display:none}
 .surface{right:-15%;opacity:.78}.hero p{max-width:195px}.hero h2{margin-top:20px}.hero{padding:24px}
 .sprint h2{font-size:32px}.sprint{padding:20px}.queue{margin-top:15px}.queue header,.plan,.queue footer{padding:16px}
+.nav{flex-wrap:wrap;overflow:visible}
 .queue header span,.cols{display:none}.plan{grid-template-columns:1fr auto 13px;gap:5px}.plan>span{grid-area:2/1}.plan div{grid-area:1/2/3/3}.plan svg{grid-area:1/3/3/4}
 .queue h2{font-size:18px}.shell select{max-width:100%;padding:8px}.queue select{max-width:43%}.plan div span{font-size:11px;padding:4px 8px}.box{padding:19px}.box .row{flex-wrap:wrap;gap:10px}.row div{min-width:100%}
 }

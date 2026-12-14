@@ -154,6 +154,11 @@ class MembershipResponse(BaseModel):
     status: str
 
 
+class ReviewEligibility(BaseModel):
+    eligible: bool
+    reason: str
+
+
 class PlanResponse(BaseModel):
     plan_id: str
     workspace_id: str
@@ -164,6 +169,7 @@ class PlanResponse(BaseModel):
     evidence_edition_ids: List[str]
     evidence_editions: List[PlanEvidence] = []
     decision: Optional[dict] = None
+    review_eligibility: ReviewEligibility
 
 
 class PlanDetail(BaseModel):
@@ -176,6 +182,7 @@ class PlanDetail(BaseModel):
     evidence_editions: List[PlanEvidence] = []
     summary: str
     decision: Optional[dict] = None
+    review_eligibility: ReviewEligibility
 
 
 class DecisionResponse(BaseModel):
@@ -205,6 +212,16 @@ def _utc(value: Optional[datetime]) -> Optional[datetime]:
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)
+
+
+def _review_eligibility(member: dict, submitted_by: str, decided: bool) -> ReviewEligibility:
+    if decided:
+        return ReviewEligibility(eligible=False, reason="already_decided")
+    if member["role"] != "reviewer":
+        return ReviewEligibility(eligible=False, reason="role")
+    if submitted_by == member["user_id"]:
+        return ReviewEligibility(eligible=False, reason="self_review")
+    return ReviewEligibility(eligible=True, reason="eligible")
 
 
 def _request_hash(payload: Any) -> str:
@@ -463,19 +480,6 @@ def list_plans(
             transaction_plans.c.plan_id.in_(select(plan_decisions.c.plan_id))
         )
 
-    limit = max(1, min(limit, 100))
-    base = select(transaction_plans).where(
-        transaction_plans.c.workspace_id == workspace_id
-    )
-    if status == "pending":
-        base = base.where(
-            ~transaction_plans.c.plan_id.in_(select(plan_decisions.c.plan_id))
-        )
-    elif status == "decided":
-        base = base.where(
-            transaction_plans.c.plan_id.in_(select(plan_decisions.c.plan_id))
-        )
-
     # Total counts all plans matching workspace + status (before cursor).
     total = db.execute(
         select(func.count()).select_from(base.subquery())
@@ -580,6 +584,9 @@ def list_plans(
                 evidence_edition_ids=[edition.edition_id for edition in editions],
                 evidence_editions=editions,
                 decision=decision,
+                review_eligibility=_review_eligibility(
+                    member, r.submitted_by, decision is not None
+                ),
             )
         )
     next_cursor = plans[-1].plan_id if has_next else None
@@ -637,6 +644,9 @@ def submit_plan(
                     summary=existing.summary,
                     submitted_by=existing.submitted_by,
                     evidence_edition_ids=[row.edition_id for row in edition_rows],
+                    review_eligibility=_review_eligibility(
+                        member, existing.submitted_by, existing.status == "decided"
+                    ),
                 )
 
     # A fresh submission must cite editions this workspace owns. A retry of a
@@ -687,6 +697,7 @@ def submit_plan(
         summary=body.summary,
         submitted_by=member["user_id"],
         evidence_edition_ids=list(dict.fromkeys(body.evidence_edition_ids)),
+        review_eligibility=_review_eligibility(member, member["user_id"], False),
     )
 
 
@@ -763,6 +774,9 @@ def get_plan(
             }
             if decision
             else None
+        ),
+        review_eligibility=_review_eligibility(
+            member, plan.submitted_by, decision is not None
         ),
     )
 

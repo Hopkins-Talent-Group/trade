@@ -37,6 +37,7 @@ function failure(status:number) {
   if (status===403) return "Your workspace has not granted permission for this action.";
   if (status===401) return "Your session expired. Sign in again.";
   if (status===404) return "This run or workspace is no longer available.";
+  if (status===429) return "This workspace has reached its run allowance. Wait for a running job to finish, then try again.";
   return "The worker could not be reached. Try again.";
 }
 

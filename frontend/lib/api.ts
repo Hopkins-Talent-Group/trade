@@ -3,6 +3,16 @@
 
 const BASE_URL = "/api";
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 export async function apiRequest(
   path: string,
   options: RequestInit = {},
@@ -18,7 +28,10 @@ export async function apiRequest(
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new Error(error.detail || `API error: ${response.status}`);
+    throw new ApiError(
+      error.detail || `API error: ${response.status}`,
+      response.status,
+    );
   }
 
   return response.json();

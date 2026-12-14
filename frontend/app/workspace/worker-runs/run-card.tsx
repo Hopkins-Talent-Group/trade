@@ -126,7 +126,7 @@ export function RunCard({ preview, enabled }: { preview: WorkerRun; enabled: boo
         )}
         {!pending && (!failed || rejected) && (
           <Link href={run.jobId ? run.evidenceLink : { pathname: route, query: { evidence: run.id }, hash: "run-evidence" }}
-            className={styles.link} aria-label={failed ? "View failed run evidence" : "View completed run evidence"}>
+            className={styles.link} aria-label={failed ? "View evidence for failed run" : "View evidence for completed run"}>
             View evidence <ArrowRight size={15} aria-hidden="true" />
           </Link>
         )}

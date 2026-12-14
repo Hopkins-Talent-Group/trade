@@ -334,6 +334,80 @@ class WorkspacePlansTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertGreaterEqual(response.json()["total"], 1)
 
+    def test_review_eligibility_requires_reviewer_role(self):
+        plan_id = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Role eligibility", "evidence_edition_ids": ["ed-1"]},
+        ).json()["plan_id"]
+        owner_view = self.client.get(
+            "/api/v1/workspaces/ws-alpha/plans?status=pending",
+            headers={"Origin": ORIGIN},
+        ).json()["plans"][0]
+        self.assertEqual(owner_view["plan_id"], plan_id)
+        self.assertEqual(
+            owner_view["review_eligibility"], {"eligible": False, "reason": "role"}
+        )
+        reviewer_view = self._as("user-reviewer").get(
+            "/api/v1/workspaces/ws-alpha/plans?status=pending",
+            headers={"Origin": ORIGIN},
+        ).json()["plans"][0]
+        self.assertEqual(
+            reviewer_view["review_eligibility"], {"eligible": True, "reason": "eligible"}
+        )
+
+    def test_review_eligibility_rejects_self_review(self):
+        with self.Session() as db:
+            db.execute(
+                insert(transaction_plans).values(
+                    workspace_id="ws-alpha",
+                    plan_id="plan-reviewer-own",
+                    submitted_by="user-reviewer",
+                    submitted_at=datetime.now(timezone.utc),
+                    status="submitted",
+                    summary="Reviewer's own plan",
+                    payload="{}",
+                )
+            )
+            db.commit()
+        reviewer = self._as("user-reviewer")
+        queue = reviewer.get(
+            "/api/v1/workspaces/ws-alpha/plans?status=pending",
+            headers={"Origin": ORIGIN},
+        ).json()
+        row = next(p for p in queue["plans"] if p["plan_id"] == "plan-reviewer-own")
+        self.assertEqual(
+            row["review_eligibility"], {"eligible": False, "reason": "self_review"}
+        )
+        detail = reviewer.get(
+            "/api/v1/workspaces/ws-alpha/plans/plan-reviewer-own",
+            headers={"Origin": ORIGIN},
+        ).json()
+        self.assertEqual(
+            detail["review_eligibility"], {"eligible": False, "reason": "self_review"}
+        )
+
+    def test_review_eligibility_closes_after_decision(self):
+        plan_id = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Decided eligibility", "evidence_edition_ids": ["ed-1"]},
+        ).json()["plan_id"]
+        reviewer = self._as("user-reviewer")
+        self._post(
+            reviewer,
+            f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions",
+            json={"outcome": "approved", "reason": "Reviewed"},
+        )
+        detail = reviewer.get(
+            f"/api/v1/workspaces/ws-alpha/plans/{plan_id}",
+            headers={"Origin": ORIGIN},
+        ).json()
+        self.assertEqual(
+            detail["review_eligibility"],
+            {"eligible": False, "reason": "already_decided"},
+        )
+
     # ---------------------------------------------------------------- inspect
 
     def test_get_plan_returns_summary_and_decided_status(self):
@@ -487,9 +561,15 @@ class WorkspacePlansTests(unittest.TestCase):
         )
         self.assertEqual(r2.status_code, 200, r2.text)
         self.assertEqual(r2.json()["plan_id"], plan_id)
-        self.assertEqual(r2.json()["submitted_at"], r1.json()["submitted_at"])
+        self.assertEqual(self._utc_instant(r2.json()["submitted_at"]),
+                         self._utc_instant(r1.json()["submitted_at"]))
 
-    def test_decision_retry_preserves_utc_instant(self):
+    def _utc_instant(self, value):
+        instant = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        self.assertEqual(instant.tzinfo, timezone.utc)
+        return instant
+
+    def _dated_review(self):
         plans = "/api/v1/workspaces/ws-alpha/plans"
         evidence = self._post(self.client, "/api/v1/workspaces/ws-alpha/evidence", json={
             "source": "Synthetic ledger",
@@ -498,26 +578,61 @@ class WorkspacePlansTests(unittest.TestCase):
         submit = self._post(self.client, plans, json={
             "summary": "Synthetic review", "evidence_edition_ids": [evidence["edition_id"]],
         }).json()
+        return plans, evidence, submit
+
+    def _decide_dated_review(self):
+        plans, evidence, submit = self._dated_review()
         reviewer = self._as("user-reviewer")
         url = f"{plans}/{submit['plan_id']}"
         body = {"outcome": "rejected", "reason": "Synthetic inputs"}
         headers = {"Idempotency-Key": "retry-time"}
-        first, retry = [
-            self._post(reviewer, url + "/decisions", json=body, headers=headers)
-            for _ in range(2)
-        ]
-        self.assertEqual((first.status_code, retry.status_code), (200, 200))
-        self.assertEqual(first.json(), retry.json())
-        instant = datetime.fromisoformat(retry.json()["decided_at"].replace("Z", "+00:00"))
-        self.assertEqual(instant.tzinfo, timezone.utc)
+        first = self._post(reviewer, url + "/decisions", json=body, headers=headers)
+        self.assertEqual(first.status_code, 200, first.text)
+        return reviewer, url, body, headers, first.json(), evidence
+
+    def test_decision_retry_preserves_utc_instant(self):
+        reviewer, url, body, headers, first, _ = self._decide_dated_review()
+        retry = self._post(reviewer, url + "/decisions", json=body, headers=headers)
+        self.assertEqual(retry.status_code, 200, retry.text)
+        replay = retry.json()
+        self.assertEqual(self._utc_instant(first.pop("decided_at")),
+                         self._utc_instant(replay.pop("decided_at")))
+        self.assertEqual(first, replay)
+
+    def test_detail_and_queue_preserve_submission_and_creation_utc(self):
+        plans, evidence, submit = self._dated_review()
+        reviewer = self._as("user-reviewer")
+        url = f"{plans}/{submit['plan_id']}"
+        for status in ("pending", "decided"):
+            if status == "decided":
+                response = self._post(reviewer, url + "/decisions", json={
+                    "outcome": "approved", "reason": "Evidence checked",
+                })
+                self.assertEqual(response.status_code, 200, response.text)
+            detail = reviewer.get(url).json()
+            queue = reviewer.get(plans, params={"status": status}).json()["plans"]
+            for source, record in (("detail", detail), ("queue", queue[0])):
+                self.assertEqual(record["plan_id"], submit["plan_id"])
+                for field, actual, expected in (
+                    ("submitted_at", record, submit),
+                    ("created_at", record["evidence_editions"][0], evidence),
+                ):
+                    with self.subTest(status=status, source=source, field=field):
+                        self.assertEqual(self._utc_instant(actual[field]),
+                                         self._utc_instant(expected[field]))
+
+    def test_reopened_evidence_and_decision_retain_utc(self):
+        reviewer, url, _, _, first, evidence = self._decide_dated_review()
         detail = reviewer.get(url).json()
+        plans = url.rsplit("/", 1)[0]
         queue = reviewer.get(plans, params={"status": "decided"}).json()["plans"]
-        for record in (detail, queue[0]):
-            self.assertEqual(record["submitted_at"], submit["submitted_at"])
-            self.assertEqual(record["evidence_editions"][0]["created_at"], evidence["created_at"])
-            self.assertEqual(record["evidence_editions"][0]["observed_at"], evidence["observed_at"])
-            decision = datetime.fromisoformat(record["decision"]["decided_at"].replace("Z", "+00:00"))
-            self.assertEqual(decision, instant)
+        for source, record in (("detail", detail), ("queue", queue[0])):
+            with self.subTest(source=source):
+                observed = record["evidence_editions"][0]["observed_at"]
+                self.assertEqual(self._utc_instant(observed), self._utc_instant(evidence["observed_at"]))
+                self.assertEqual(self._utc_instant(observed), datetime(2026, 12, 12, tzinfo=timezone.utc))
+                decision = self._utc_instant(record["decision"]["decided_at"])
+                self.assertEqual(decision, self._utc_instant(first["decided_at"]))
 
     def test_idempotency_different_content_409(self):
         headers = {"Idempotency-Key": "key-submit-2", "Origin": ORIGIN}

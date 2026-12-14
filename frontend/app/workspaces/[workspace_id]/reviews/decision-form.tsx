@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { workspacePlans } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import { ApiError, workspacePlans } from "@/lib/api";
 
 type Outcome = "approved" | "rejected";
 
@@ -67,11 +68,12 @@ export function DecisionForm({
   planId: string;
   evidence: CitedEvidence[];
 }) {
-  const [outcome, setOutcome] = useState<Outcome>("approved");
+  const [outcome, setOutcome] = useState<Outcome | "">("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [decided, setDecided] = useState(false);
+  const router = useRouter();
   // Stable per mount: a retry after a lost response reuses the same key.
   const [idempotencyKey] = useState<string>(() =>
     `decide-${planId}-${crypto.randomUUID()}`
@@ -80,14 +82,26 @@ export function DecisionForm({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    if (!outcome) {
+      setError("Choose Approve or Reject.");
+      return;
+    }
+    if (!reason.trim()) {
+      setError("Add a reason for the decision.");
+      return;
+    }
     setBusy(true);
     try {
       await workspacePlans.decide(workspaceId, planId, { outcome, reason }, {
         "Idempotency-Key": idempotencyKey,
       });
       setDecided(true);
+      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Decision could not be recorded.");
+      if (err instanceof ApiError && (err.status === 409 || err.status === 403)) {
+        router.refresh();
+      }
     } finally {
       setBusy(false);
     }
@@ -105,7 +119,7 @@ export function DecisionForm({
   }
 
   return (
-    <form className="decision-form" onSubmit={submit} aria-label={`Decision for ${planId}`}>
+    <form className="decision-form" onSubmit={submit} noValidate aria-label={`Decision for ${planId}`}>
       <fieldset className="decision-choice" disabled={busy}>
         <legend>Decision</legend>
         <label>
@@ -116,6 +130,7 @@ export function DecisionForm({
             checked={outcome === "approved"}
             onChange={() => setOutcome("approved")}
             disabled={busy}
+            required
           />
           Approve
         </label>
@@ -127,6 +142,7 @@ export function DecisionForm({
             checked={outcome === "rejected"}
             onChange={() => setOutcome("rejected")}
             disabled={busy}
+            required
           />
           Reject
         </label>
@@ -147,7 +163,7 @@ export function DecisionForm({
       <button
         className="primary-action"
         type="submit"
-        disabled={busy || !reason.trim()}
+        disabled={busy}
       >
         {busy ? "Recording…" : "Record decision"}
       </button>
