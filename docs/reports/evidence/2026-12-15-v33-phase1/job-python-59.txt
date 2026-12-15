@@ -1,0 +1,777 @@
+﻿2026-12-14T13:09:10.0216239Z Current runner version: '2.338.2'
+2026-12-14T13:09:10.0249232Z ##[group]Runner Image Provisioner
+2026-12-14T13:09:10.0250726Z Hosted Compute Agent
+2026-12-14T13:09:10.0251533Z Version: 20261111.635
+2026-12-14T13:09:10.0252333Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-14T13:09:10.0253514Z Build Date: 2026-11-11T01:49:01Z
+2026-12-14T13:09:10.0254358Z Worker ID: {fe3b4f34-5ee1-476c-a824-e8bd5054e4ae}
+2026-12-14T13:09:10.0255253Z Region: eastus2
+2026-12-14T13:09:10.0256105Z Cloud: Azure
+2026-12-14T13:09:10.0256707Z ##[endgroup]
+2026-12-14T13:09:10.0258253Z ##[group]Operating System
+2026-12-14T13:09:10.0258848Z Ubuntu
+2026-12-14T13:09:10.0259350Z 24.04.5
+2026-12-14T13:09:10.0259876Z LTS
+2026-12-14T13:09:10.0260364Z ##[endgroup]
+2026-12-14T13:09:10.0260888Z ##[group]Runner Image
+2026-12-14T13:09:10.0261483Z Image: ubuntu-24.04
+2026-12-14T13:09:10.0262045Z Version: 20261129.29.1
+2026-12-14T13:09:10.0263686Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-14T13:09:10.0265157Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-14T13:09:10.0266168Z ##[endgroup]
+2026-12-14T13:09:10.0267303Z ##[group]GITHUB_TOKEN Permissions
+2026-12-14T13:09:10.0269744Z Contents: read
+2026-12-14T13:09:10.0270326Z Metadata: read
+2026-12-14T13:09:10.0270904Z ##[endgroup]
+2026-12-14T13:09:10.0273400Z Secret source: Actions
+2026-12-14T13:09:10.0274304Z Cache mode: write
+2026-12-14T13:09:10.0275319Z Prepare workflow directory
+2026-12-14T13:09:10.0743643Z Prepare all required actions
+2026-12-14T13:09:10.0848634Z Getting action download info
+2026-12-14T13:09:10.3749619Z Download action repository 'actions/checkout@v6' (SHA:d23441a48e516b6c34aea4fa41551a30e30af803)
+2026-12-14T13:09:10.5400477Z Download action repository 'actions/setup-python@v6' (SHA:ece7cb06caefa5fff74198d8649806c4678c61a1)
+2026-12-14T13:09:10.8228903Z Complete job name: Python API and USGOLD simulator
+2026-12-14T13:09:10.9042200Z ##[group]Run actions/checkout@v6
+2026-12-14T13:09:10.9043325Z with:
+2026-12-14T13:09:10.9043868Z   repository: vitrixLab/trade
+2026-12-14T13:09:10.9047572Z   token: ***
+2026-12-14T13:09:10.9048098Z   ssh-strict: true
+2026-12-14T13:09:10.9048667Z   ssh-user: git
+2026-12-14T13:09:10.9049177Z   persist-credentials: true
+2026-12-14T13:09:10.9049734Z   clean: true
+2026-12-14T13:09:10.9050259Z   sparse-checkout-cone-mode: true
+2026-12-14T13:09:10.9050866Z   fetch-depth: 1
+2026-12-14T13:09:10.9051378Z   fetch-tags: false
+2026-12-14T13:09:10.9051875Z   show-progress: true
+2026-12-14T13:09:10.9052357Z   lfs: false
+2026-12-14T13:09:10.9053000Z   submodules: false
+2026-12-14T13:09:10.9053537Z   set-safe-directory: true
+2026-12-14T13:09:10.9054162Z   allow-unsafe-pr-checkout: false
+2026-12-14T13:09:10.9054962Z ##[endgroup]
+2026-12-14T13:09:11.1688717Z Syncing repository: vitrixLab/trade
+2026-12-14T13:09:11.1691765Z ##[group]Getting Git version info
+2026-12-14T13:09:11.1693173Z Working directory is '/home/runner/work/trade/trade'
+2026-12-14T13:09:11.1694904Z [command]/usr/bin/git version
+2026-12-14T13:09:11.1790722Z git version 2.56.1
+2026-12-14T13:09:11.1813074Z ##[endgroup]
+2026-12-14T13:09:11.1830456Z Temporarily overriding HOME='/home/runner/work/_temp/49aad05d-f718-473f-9b5d-ba436570607a' before making global git config changes
+2026-12-14T13:09:11.1833278Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T13:09:11.1835932Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/trade/trade
+2026-12-14T13:09:11.1888699Z Deleting the contents of '/home/runner/work/trade/trade'
+2026-12-14T13:09:11.1894480Z ##[group]Determining repository object format
+2026-12-14T13:09:11.1896198Z ##[endgroup]
+2026-12-14T13:09:11.1897468Z ##[group]Initializing the repository
+2026-12-14T13:09:11.1902850Z [command]/usr/bin/git init /home/runner/work/trade/trade
+2026-12-14T13:09:11.2017945Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-14T13:09:11.2020670Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-14T13:09:11.2022582Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-14T13:09:11.2023545Z hint: call:
+2026-12-14T13:09:11.2024214Z hint:
+2026-12-14T13:09:11.2025052Z hint: 	git config --global init.defaultBranch <name>
+2026-12-14T13:09:11.2025771Z hint:
+2026-12-14T13:09:11.2026763Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-14T13:09:11.2028180Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-14T13:09:11.2029223Z hint:
+2026-12-14T13:09:11.2029792Z hint: 	git branch -m <name>
+2026-12-14T13:09:11.2030590Z hint:
+2026-12-14T13:09:11.2031603Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-14T13:09:11.2033447Z Initialized empty Git repository in /home/runner/work/trade/trade/.git/
+2026-12-14T13:09:11.2047031Z [command]/usr/bin/git remote add origin https://github.com/vitrixLab/trade
+2026-12-14T13:09:11.2131156Z ##[endgroup]
+2026-12-14T13:09:11.2132081Z ##[group]Disabling automatic garbage collection
+2026-12-14T13:09:11.2137624Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-14T13:09:11.2180156Z ##[endgroup]
+2026-12-14T13:09:11.2183914Z ##[group]Setting up auth
+2026-12-14T13:09:11.2184926Z Removing SSH command configuration
+2026-12-14T13:09:11.2186493Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T13:09:11.2228222Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T13:09:11.2613301Z Removing HTTP extra header
+2026-12-14T13:09:11.2621814Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T13:09:11.2657640Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T13:09:11.2866751Z Removing includeIf entries pointing to credentials config files
+2026-12-14T13:09:11.2873478Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T13:09:11.2910845Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T13:09:11.3114919Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-4cb01940-b276-4cae-9a41-982cd7a9bffe.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-14T13:09:11.3157565Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/trade/trade/.git.path /home/runner/work/_temp/git-credentials-4cb01940-b276-4cae-9a41-982cd7a9bffe.config
+2026-12-14T13:09:11.3193700Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/trade/trade/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-4cb01940-b276-4cae-9a41-982cd7a9bffe.config
+2026-12-14T13:09:11.3230450Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-4cb01940-b276-4cae-9a41-982cd7a9bffe.config
+2026-12-14T13:09:11.3264054Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-4cb01940-b276-4cae-9a41-982cd7a9bffe.config
+2026-12-14T13:09:11.3296224Z ##[endgroup]
+2026-12-14T13:09:11.3297103Z ##[group]Fetching the repository
+2026-12-14T13:09:11.3305442Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +223b264fa094e20638428601d71c92bed962a364:refs/remotes/pull/59/merge
+2026-12-14T13:09:11.6363493Z From https://github.com/vitrixLab/trade
+2026-12-14T13:09:11.6368411Z  * [new ref]         223b264fa094e20638428601d71c92bed962a364 -> pull/59/merge
+2026-12-14T13:09:11.6373875Z ##[endgroup]
+2026-12-14T13:09:11.6376486Z ##[group]Determining the checkout info
+2026-12-14T13:09:11.6378745Z ##[endgroup]
+2026-12-14T13:09:11.6380158Z [command]/usr/bin/git sparse-checkout disable
+2026-12-14T13:09:11.6445304Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-14T13:09:11.6481388Z ##[group]Checking out the ref
+2026-12-14T13:09:11.6483788Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/59/merge
+2026-12-14T13:09:11.6679132Z Note: switching to 'refs/remotes/pull/59/merge'.
+2026-12-14T13:09:11.6680797Z 
+2026-12-14T13:09:11.6681951Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-14T13:09:11.6684906Z changes and commit them, and you can discard any commits you make in this
+2026-12-14T13:09:11.6687325Z state without impacting any branches by switching back to a branch.
+2026-12-14T13:09:11.6688622Z 
+2026-12-14T13:09:11.6689700Z If you want to create a new branch to retain commits you create, you may
+2026-12-14T13:09:11.6691874Z do so (now or later) by using -c with the switch command. Example:
+2026-12-14T13:09:11.6693244Z 
+2026-12-14T13:09:11.6693691Z   git switch -c <new-branch-name>
+2026-12-14T13:09:11.6694609Z 
+2026-12-14T13:09:11.6695130Z Or undo this operation with:
+2026-12-14T13:09:11.6696080Z 
+2026-12-14T13:09:11.6696554Z   git switch -
+2026-12-14T13:09:11.6697243Z 
+2026-12-14T13:09:11.6698273Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-14T13:09:11.6699700Z 
+2026-12-14T13:09:11.6701626Z HEAD is now at 223b264 Merge 67ab61e14f152c4e52b5210b7d6a05572cb5225a into 13c1b5baff55684955867139906368993502fb6c
+2026-12-14T13:09:11.6707275Z ##[endgroup]
+2026-12-14T13:09:11.6740940Z [command]/usr/bin/git log -1 --format=%H
+2026-12-14T13:09:11.6770121Z 223b264fa094e20638428601d71c92bed962a364
+2026-12-14T13:09:11.7280083Z ##[group]Run actions/setup-python@v6
+2026-12-14T13:09:11.7281320Z with:
+2026-12-14T13:09:11.7282241Z   python-version: 3.11
+2026-12-14T13:09:11.7283319Z   cache: pip
+2026-12-14T13:09:11.7284852Z   cache-dependency-path: backend/requirements.txt
+backend/requirements-gold.txt
+
+2026-12-14T13:09:11.7286644Z   check-latest: false
+2026-12-14T13:09:11.7296597Z   token: ***
+2026-12-14T13:09:11.7297602Z   update-environment: true
+2026-12-14T13:09:11.7298660Z   allow-prereleases: false
+2026-12-14T13:09:11.7299724Z   freethreaded: false
+2026-12-14T13:09:11.7300672Z ##[endgroup]
+2026-12-14T13:09:11.9437743Z ##[group]Installed versions
+2026-12-14T13:09:11.9535227Z Successfully set up CPython (3.11.18)
+2026-12-14T13:09:11.9536805Z ##[endgroup]
+2026-12-14T13:09:11.9884520Z [command]/opt/hostedtoolcache/Python/3.11.18/x64/bin/pip cache dir
+2026-12-14T13:09:12.6856646Z /home/runner/.cache/pip
+2026-12-14T13:09:12.7951026Z Cache hit for: setup-python-Linux-x64-24.04-Ubuntu-python-3.11.18-pip-c2f17d4fb0b0fc2f25044c54b5e1fd2459bdb166e2828951f018ec9681cebb30
+2026-12-14T13:09:13.3461781Z Received 82722665 of 82722665 (100.0%), 166.8 MBs/sec
+2026-12-14T13:09:13.3462615Z Cache Size: ~79 MB (82722665 B)
+2026-12-14T13:09:13.3491956Z [command]/usr/bin/tar -xf /home/runner/work/_temp/0d276af1-7acb-4dae-857b-ccfc58b6a6c4/cache.tzst -P -C /home/runner/work/trade/trade --use-compress-program unzstd
+2026-12-14T13:09:13.4787684Z Cache restored successfully
+2026-12-14T13:09:13.4820895Z Cache restored from key: setup-python-Linux-x64-24.04-Ubuntu-python-3.11.18-pip-c2f17d4fb0b0fc2f25044c54b5e1fd2459bdb166e2828951f018ec9681cebb30
+2026-12-14T13:09:13.5055645Z ##[group]Run python -m pip install -r backend/requirements.txt
+2026-12-14T13:09:13.5056410Z [36;1mpython -m pip install -r backend/requirements.txt[0m
+2026-12-14T13:09:13.5092372Z shell: /usr/bin/bash -e {0}
+2026-12-14T13:09:13.5092993Z env:
+2026-12-14T13:09:13.5093498Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-14T13:09:13.5094116Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+2026-12-14T13:09:13.5094659Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-14T13:09:13.5095159Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-14T13:09:13.5095889Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-14T13:09:13.5096440Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+2026-12-14T13:09:13.5096868Z ##[endgroup]
+2026-12-14T13:09:14.5637517Z Collecting jsonschema==4.25.1 (from -r /home/runner/work/trade/trade/backend/requirements-gold.txt (line 1))
+2026-12-14T13:09:14.5657465Z   Using cached jsonschema-4.25.1-py3-none-any.whl.metadata (7.6 kB)
+2026-12-14T13:09:14.5799509Z Collecting rfc3339-validator==0.1.4 (from -r /home/runner/work/trade/trade/backend/requirements-gold.txt (line 2))
+2026-12-14T13:09:14.5817635Z   Using cached rfc3339_validator-0.1.4-py2.py3-none-any.whl.metadata (1.5 kB)
+2026-12-14T13:09:14.6451359Z Collecting fastapi==0.115.0 (from -r backend/requirements.txt (line 2))
+2026-12-14T13:09:14.6470758Z   Using cached fastapi-0.115.0-py3-none-any.whl.metadata (27 kB)
+2026-12-14T13:09:14.6728312Z Collecting uvicorn==0.32.0 (from uvicorn[standard]==0.32.0->-r backend/requirements.txt (line 3))
+2026-12-14T13:09:14.6743735Z   Using cached uvicorn-0.32.0-py3-none-any.whl.metadata (6.6 kB)
+2026-12-14T13:09:14.7557088Z Collecting pydantic==2.9.2 (from -r backend/requirements.txt (line 4))
+2026-12-14T13:09:14.7572054Z   Using cached pydantic-2.9.2-py3-none-any.whl.metadata (149 kB)
+2026-12-14T13:09:14.7775810Z Collecting pydantic-settings==2.4.0 (from -r backend/requirements.txt (line 5))
+2026-12-14T13:09:14.7790055Z   Using cached pydantic_settings-2.4.0-py3-none-any.whl.metadata (3.5 kB)
+2026-12-14T13:09:15.0790327Z Collecting sqlalchemy==2.0.32 (from -r backend/requirements.txt (line 6))
+2026-12-14T13:09:15.0806099Z   Using cached SQLAlchemy-2.0.32-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (9.6 kB)
+2026-12-14T13:09:15.1011048Z Collecting alembic==1.13.2 (from -r backend/requirements.txt (line 7))
+2026-12-14T13:09:15.1026179Z   Using cached alembic-1.13.2-py3-none-any.whl.metadata (7.4 kB)
+2026-12-14T13:09:15.1573505Z Collecting psycopg2-binary==2.9.9 (from -r backend/requirements.txt (line 8))
+2026-12-14T13:09:15.1585233Z   Using cached psycopg2_binary-2.9.9-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (4.4 kB)
+2026-12-14T13:09:15.1868128Z Collecting redis==5.0.7 (from -r backend/requirements.txt (line 9))
+2026-12-14T13:09:15.1883411Z   Using cached redis-5.0.7-py3-none-any.whl.metadata (9.3 kB)
+2026-12-14T13:09:15.2121121Z Collecting celery==5.4.0 (from -r backend/requirements.txt (line 10))
+2026-12-14T13:09:15.2135296Z   Using cached celery-5.4.0-py3-none-any.whl.metadata (21 kB)
+2026-12-14T13:09:15.2339745Z Collecting python-multipart==0.0.9 (from -r backend/requirements.txt (line 11))
+2026-12-14T13:09:15.2354263Z   Using cached python_multipart-0.0.9-py3-none-any.whl.metadata (2.5 kB)
+2026-12-14T13:09:15.2517608Z Collecting httpx==0.27.2 (from -r backend/requirements.txt (line 12))
+2026-12-14T13:09:15.2532648Z   Using cached httpx-0.27.2-py3-none-any.whl.metadata (7.1 kB)
+2026-12-14T13:09:15.3025016Z Collecting openai<2,>=1.52.0 (from -r backend/requirements.txt (line 13))
+2026-12-14T13:09:15.3040829Z   Using cached openai-1.109.1-py3-none-any.whl.metadata (29 kB)
+2026-12-14T13:09:15.3355561Z Collecting anthropic==0.37.0 (from -r backend/requirements.txt (line 14))
+2026-12-14T13:09:15.3371364Z   Using cached anthropic-0.37.0-py3-none-any.whl.metadata (21 kB)
+2026-12-14T13:09:15.3882825Z Collecting langchain==0.3.10 (from -r backend/requirements.txt (line 15))
+2026-12-14T13:09:15.3897248Z   Using cached langchain-0.3.10-py3-none-any.whl.metadata (7.1 kB)
+2026-12-14T13:09:15.4214590Z Collecting langchain-openai==0.2.4 (from -r backend/requirements.txt (line 16))
+2026-12-14T13:09:15.4225312Z   Using cached langchain_openai-0.2.4-py3-none-any.whl.metadata (2.6 kB)
+2026-12-14T13:09:15.4561617Z Collecting pyyaml==6.0.1 (from -r backend/requirements.txt (line 17))
+2026-12-14T13:09:15.4585846Z   Using cached PyYAML-6.0.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (2.1 kB)
+2026-12-14T13:09:15.4713221Z Collecting python-jose==3.3.0 (from python-jose[cryptography]==3.3.0->-r backend/requirements.txt (line 18))
+2026-12-14T13:09:15.4727199Z   Using cached python_jose-3.3.0-py2.py3-none-any.whl.metadata (5.4 kB)
+2026-12-14T13:09:15.4885850Z Collecting PyJWT==2.15.1 (from PyJWT[crypto]==2.15.1->-r backend/requirements.txt (line 19))
+2026-12-14T13:09:15.4900142Z   Using cached pyjwt-2.15.1-py3-none-any.whl.metadata (3.5 kB)
+2026-12-14T13:09:15.5032253Z Collecting passlib==1.7.4 (from passlib[bcrypt]==1.7.4->-r backend/requirements.txt (line 20))
+2026-12-14T13:09:15.5046321Z   Using cached passlib-1.7.4-py2.py3-none-any.whl.metadata (1.7 kB)
+2026-12-14T13:09:15.5194197Z Collecting python-dotenv==1.0.1 (from -r backend/requirements.txt (line 21))
+2026-12-14T13:09:15.5209086Z   Using cached python_dotenv-1.0.1-py3-none-any.whl.metadata (23 kB)
+2026-12-14T13:09:15.5372926Z Collecting attrs>=22.2.0 (from jsonschema==4.25.1->-r /home/runner/work/trade/trade/backend/requirements-gold.txt (line 1))
+2026-12-14T13:09:15.5386640Z   Using cached attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+2026-12-14T13:09:15.5522750Z Collecting jsonschema-specifications>=2023.03.6 (from jsonschema==4.25.1->-r /home/runner/work/trade/trade/backend/requirements-gold.txt (line 1))
+2026-12-14T13:09:15.5538045Z   Using cached jsonschema_specifications-2025.9.1-py3-none-any.whl.metadata (2.9 kB)
+2026-12-14T13:09:15.5722728Z Collecting referencing>=0.28.4 (from jsonschema==4.25.1->-r /home/runner/work/trade/trade/backend/requirements-gold.txt (line 1))
+2026-12-14T13:09:15.5737222Z   Using cached referencing-0.37.0-py3-none-any.whl.metadata (2.8 kB)
+2026-12-14T13:09:15.8010014Z Collecting rpds-py>=0.7.1 (from jsonschema==4.25.1->-r /home/runner/work/trade/trade/backend/requirements-gold.txt (line 1))
+2026-12-14T13:09:15.8024587Z   Using cached rpds_py-2026.9.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (4.1 kB)
+2026-12-14T13:09:15.8171938Z Collecting six (from rfc3339-validator==0.1.4->-r /home/runner/work/trade/trade/backend/requirements-gold.txt (line 2))
+2026-12-14T13:09:15.8186843Z   Using cached six-1.17.0-py2.py3-none-any.whl.metadata (1.7 kB)
+2026-12-14T13:09:15.8397269Z Collecting starlette<0.39.0,>=0.37.2 (from fastapi==0.115.0->-r backend/requirements.txt (line 2))
+2026-12-14T13:09:15.8411389Z   Using cached starlette-0.38.6-py3-none-any.whl.metadata (6.0 kB)
+2026-12-14T13:09:15.8777902Z Collecting typing-extensions>=4.8.0 (from fastapi==0.115.0->-r backend/requirements.txt (line 2))
+2026-12-14T13:09:15.8792694Z   Using cached typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+2026-12-14T13:09:15.8920429Z Collecting annotated-types>=0.6.0 (from pydantic==2.9.2->-r backend/requirements.txt (line 4))
+2026-12-14T13:09:15.8935095Z   Using cached annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+2026-12-14T13:09:16.4956390Z Collecting pydantic-core==2.23.4 (from pydantic==2.9.2->-r backend/requirements.txt (line 4))
+2026-12-14T13:09:16.4971155Z   Using cached pydantic_core-2.23.4-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (6.6 kB)
+2026-12-14T13:09:16.5151541Z Collecting click>=7.0 (from uvicorn==0.32.0->uvicorn[standard]==0.32.0->-r backend/requirements.txt (line 3))
+2026-12-14T13:09:16.5165584Z   Using cached click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+2026-12-14T13:09:16.5285182Z Collecting h11>=0.8 (from uvicorn==0.32.0->uvicorn[standard]==0.32.0->-r backend/requirements.txt (line 3))
+2026-12-14T13:09:16.5299088Z   Using cached h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+2026-12-14T13:09:16.6451740Z Collecting greenlet!=0.4.17 (from sqlalchemy==2.0.32->-r backend/requirements.txt (line 6))
+2026-12-14T13:09:16.6466925Z   Using cached greenlet-3.5.6-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl.metadata (3.8 kB)
+2026-12-14T13:09:16.6644786Z Collecting Mako (from alembic==1.13.2->-r backend/requirements.txt (line 7))
+2026-12-14T13:09:16.6658994Z   Using cached mako-1.4.3-py3-none-any.whl.metadata (2.9 kB)
+2026-12-14T13:09:16.6850128Z Collecting billiard<5.0,>=4.2.0 (from celery==5.4.0->-r backend/requirements.txt (line 10))
+2026-12-14T13:09:16.6864157Z   Using cached billiard-4.3.2-py3-none-any.whl.metadata (5.0 kB)
+2026-12-14T13:09:16.7077674Z Collecting kombu<6.0,>=5.3.4 (from celery==5.4.0->-r backend/requirements.txt (line 10))
+2026-12-14T13:09:16.7091466Z   Using cached kombu-5.7.0-py3-none-any.whl.metadata (17 kB)
+2026-12-14T13:09:16.7239193Z Collecting vine<6.0,>=5.1.0 (from celery==5.4.0->-r backend/requirements.txt (line 10))
+2026-12-14T13:09:16.7252785Z   Using cached vine-5.1.0-py3-none-any.whl.metadata (2.7 kB)
+2026-12-14T13:09:16.7375730Z Collecting click-didyoumean>=0.3.0 (from celery==5.4.0->-r backend/requirements.txt (line 10))
+2026-12-14T13:09:16.7388808Z   Using cached click_didyoumean-0.3.1-py3-none-any.whl.metadata (3.9 kB)
+2026-12-14T13:09:16.7507125Z Collecting click-repl>=0.2.0 (from celery==5.4.0->-r backend/requirements.txt (line 10))
+2026-12-14T13:09:16.7520250Z   Using cached click_repl-0.4.1-py3-none-any.whl.metadata (3.7 kB)
+2026-12-14T13:09:16.7637784Z Collecting click-plugins>=1.1.1 (from celery==5.4.0->-r backend/requirements.txt (line 10))
+2026-12-14T13:09:16.7650776Z   Using cached click_plugins-1.1.1.2-py2.py3-none-any.whl.metadata (6.5 kB)
+2026-12-14T13:09:16.7789844Z Collecting tzdata>=2022.7 (from celery==5.4.0->-r backend/requirements.txt (line 10))
+2026-12-14T13:09:16.7803956Z   Using cached tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+2026-12-14T13:09:16.8010313Z Collecting python-dateutil>=2.8.2 (from celery==5.4.0->-r backend/requirements.txt (line 10))
+2026-12-14T13:09:16.8024400Z   Using cached python_dateutil-4.0.0-py3-none-any.whl.metadata (7.3 kB)
+2026-12-14T13:09:16.8996323Z Collecting anyio (from httpx==0.27.2->-r backend/requirements.txt (line 12))
+2026-12-14T13:09:16.9011158Z   Using cached anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+2026-12-14T13:09:16.9994308Z Collecting certifi (from httpx==0.27.2->-r backend/requirements.txt (line 12))
+2026-12-14T13:09:17.0009502Z   Using cached certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+2026-12-14T13:09:17.1704603Z Collecting httpcore==1.* (from httpx==0.27.2->-r backend/requirements.txt (line 12))
+2026-12-14T13:09:17.1719127Z   Using cached httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+2026-12-14T13:09:17.3468794Z Collecting idna (from httpx==0.27.2->-r backend/requirements.txt (line 12))
+2026-12-14T13:09:17.4345534Z   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+2026-12-14T13:09:17.5839793Z Collecting sniffio (from httpx==0.27.2->-r backend/requirements.txt (line 12))
+2026-12-14T13:09:17.5856616Z   Using cached sniffio-1.3.1-py3-none-any.whl.metadata (3.9 kB)
+2026-12-14T13:09:17.5999434Z Collecting distro<2,>=1.7.0 (from anthropic==0.37.0->-r backend/requirements.txt (line 14))
+2026-12-14T13:09:17.6014058Z   Using cached distro-1.9.0-py3-none-any.whl.metadata (6.8 kB)
+2026-12-14T13:09:17.7290920Z Collecting jiter<1,>=0.4.0 (from anthropic==0.37.0->-r backend/requirements.txt (line 14))
+2026-12-14T13:09:17.7306905Z   Using cached jiter-0.19.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (5.2 kB)
+2026-12-14T13:09:17.8506021Z Collecting tokenizers>=0.13.0 (from anthropic==0.37.0->-r backend/requirements.txt (line 14))
+2026-12-14T13:09:17.8521290Z   Using cached tokenizers-0.23.3-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (9.8 kB)
+2026-12-14T13:09:18.3098041Z Collecting aiohttp<4.0.0,>=3.8.3 (from langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:18.3115408Z   Using cached aiohttp-3.14.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (8.3 kB)
+2026-12-14T13:09:18.3612952Z Collecting langchain-core<0.4.0,>=0.3.22 (from langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:18.3628104Z   Using cached langchain_core-0.3.86-py3-none-any.whl.metadata (3.2 kB)
+2026-12-14T13:09:18.3769042Z Collecting langchain-text-splitters<0.4.0,>=0.3.0 (from langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:18.3784852Z   Using cached langchain_text_splitters-0.3.11-py3-none-any.whl.metadata (1.8 kB)
+2026-12-14T13:09:18.4321024Z Collecting langsmith<0.2.0,>=0.1.17 (from langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:18.4337054Z   Using cached langsmith-0.1.147-py3-none-any.whl.metadata (14 kB)
+2026-12-14T13:09:18.6590318Z Collecting numpy<2,>=1.22.4 (from langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:18.6606028Z   Using cached numpy-1.26.4-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (61 kB)
+2026-12-14T13:09:18.6909442Z Collecting requests<3,>=2 (from langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:18.6923120Z   Using cached requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+2026-12-14T13:09:18.7077661Z Collecting tenacity!=8.4.0,<10,>=8.1.0 (from langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:18.7093090Z   Using cached tenacity-9.2.1-py3-none-any.whl.metadata (1.4 kB)
+2026-12-14T13:09:18.7474131Z Collecting tiktoken<1,>=0.7 (from langchain-openai==0.2.4->-r backend/requirements.txt (line 16))
+2026-12-14T13:09:18.7489554Z   Using cached tiktoken-0.14.0-cp311-cp311-manylinux_2_28_x86_64.whl.metadata (6.7 kB)
+2026-12-14T13:09:18.7639988Z Collecting ecdsa!=0.15 (from python-jose==3.3.0->python-jose[cryptography]==3.3.0->-r backend/requirements.txt (line 18))
+2026-12-14T13:09:18.7653801Z   Using cached ecdsa-0.19.2-py2.py3-none-any.whl.metadata (29 kB)
+2026-12-14T13:09:18.7810933Z Collecting rsa (from python-jose==3.3.0->python-jose[cryptography]==3.3.0->-r backend/requirements.txt (line 18))
+2026-12-14T13:09:18.7824847Z   Using cached rsa-4.9.1-py3-none-any.whl.metadata (5.6 kB)
+2026-12-14T13:09:18.8093343Z Collecting pyasn1 (from python-jose==3.3.0->python-jose[cryptography]==3.3.0->-r backend/requirements.txt (line 18))
+2026-12-14T13:09:18.8108378Z   Using cached pyasn1-0.6.5-py3-none-any.whl.metadata (8.4 kB)
+2026-12-14T13:09:18.8490936Z Collecting bcrypt>=3.1.0 (from passlib[bcrypt]==1.7.4->-r backend/requirements.txt (line 20))
+2026-12-14T13:09:18.8506068Z   Using cached bcrypt-5.1.0-cp39-abi3-manylinux_2_34_x86_64.whl.metadata (6.2 kB)
+2026-12-14T13:09:19.0040390Z Collecting cryptography>=3.4.0 (from PyJWT[crypto]==2.15.1->-r backend/requirements.txt (line 19))
+2026-12-14T13:09:19.0054851Z   Using cached cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl.metadata (4.5 kB)
+2026-12-14T13:09:19.0540156Z Collecting httptools>=0.5.0 (from uvicorn[standard]==0.32.0->-r backend/requirements.txt (line 3))
+2026-12-14T13:09:19.0554324Z   Using cached httptools-0.9.0-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (3.5 kB)
+2026-12-14T13:09:19.1595988Z Collecting uvloop!=0.15.0,!=0.15.1,>=0.14.0 (from uvicorn[standard]==0.32.0->-r backend/requirements.txt (line 3))
+2026-12-14T13:09:19.1673083Z   Downloading uvloop-0.24.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (4.9 kB)
+2026-12-14T13:09:19.2328741Z Collecting watchfiles>=0.13 (from uvicorn[standard]==0.32.0->-r backend/requirements.txt (line 3))
+2026-12-14T13:09:19.2343254Z   Using cached watchfiles-1.3.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (4.9 kB)
+2026-12-14T13:09:19.3594459Z Collecting websockets>=10.4 (from uvicorn[standard]==0.32.0->-r backend/requirements.txt (line 3))
+2026-12-14T13:09:19.3609798Z   Using cached websockets-17.4-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (6.3 kB)
+2026-12-14T13:09:19.3890308Z Collecting tqdm>4 (from openai<2,>=1.52.0->-r backend/requirements.txt (line 13))
+2026-12-14T13:09:19.3904911Z   Using cached tqdm-4.70.1-py3-none-any.whl.metadata (57 kB)
+2026-12-14T13:09:19.4099804Z Collecting aiohappyeyeballs>=2.5.0 (from aiohttp<4.0.0,>=3.8.3->langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:19.4115088Z   Using cached aiohappyeyeballs-2.7.1-py3-none-any.whl.metadata (5.9 kB)
+2026-12-14T13:09:19.4235315Z Collecting aiosignal>=1.4.0 (from aiohttp<4.0.0,>=3.8.3->langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:19.4249331Z   Using cached aiosignal-1.4.0-py3-none-any.whl.metadata (3.7 kB)
+2026-12-14T13:09:19.4799749Z Collecting frozenlist>=1.1.1 (from aiohttp<4.0.0,>=3.8.3->langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:19.4815840Z   Using cached frozenlist-1.8.0-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (20 kB)
+2026-12-14T13:09:19.7682852Z Collecting multidict<8.0,>=4.5 (from aiohttp<4.0.0,>=3.8.3->langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:19.7697733Z   Using cached multidict-7.2.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (6.1 kB)
+2026-12-14T13:09:19.8277605Z Collecting propcache>=0.2.0 (from aiohttp<4.0.0,>=3.8.3->langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:19.8292272Z   Using cached propcache-0.5.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (25 kB)
+2026-12-14T13:09:20.0269806Z Collecting yarl<2.0,>=1.25.1 (from aiohttp<4.0.0,>=3.8.3->langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:20.0284838Z   Using cached yarl-1.25.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (111 kB)
+2026-12-14T13:09:20.0578558Z Collecting amqp>=5.4.2 (from kombu<6.0,>=5.3.4->celery==5.4.0->-r backend/requirements.txt (line 10))
+2026-12-14T13:09:20.0592982Z   Using cached amqp-5.4.2-py3-none-any.whl.metadata (9.4 kB)
+2026-12-14T13:09:20.0645433Z Collecting langchain-core<0.4.0,>=0.3.22 (from langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:20.0659258Z   Using cached langchain_core-0.3.85-py3-none-any.whl.metadata (3.2 kB)
+2026-12-14T13:09:20.0673012Z INFO: pip is looking at multiple versions of langchain-core to determine which version is compatible with other requirements. This could take a while.
+2026-12-14T13:09:20.0689995Z   Using cached langchain_core-0.3.84-py3-none-any.whl.metadata (3.2 kB)
+2026-12-14T13:09:20.0718168Z   Using cached langchain_core-0.3.83-py3-none-any.whl.metadata (3.2 kB)
+2026-12-14T13:09:20.0745788Z   Using cached langchain_core-0.3.82-py3-none-any.whl.metadata (3.2 kB)
+2026-12-14T13:09:20.0775170Z   Using cached langchain_core-0.3.81-py3-none-any.whl.metadata (3.2 kB)
+2026-12-14T13:09:20.0801920Z   Using cached langchain_core-0.3.80-py3-none-any.whl.metadata (3.2 kB)
+2026-12-14T13:09:20.0828444Z   Using cached langchain_core-0.3.79-py3-none-any.whl.metadata (3.2 kB)
+2026-12-14T13:09:20.0841577Z INFO: pip is still looking at multiple versions of langchain-core to determine which version is compatible with other requirements. This could take a while.
+2026-12-14T13:09:20.0858433Z   Using cached langchain_core-0.3.78-py3-none-any.whl.metadata (3.2 kB)
+2026-12-14T13:09:20.0885047Z   Using cached langchain_core-0.3.77-py3-none-any.whl.metadata (3.2 kB)
+2026-12-14T13:09:20.0913376Z   Using cached langchain_core-0.3.76-py3-none-any.whl.metadata (3.7 kB)
+2026-12-14T13:09:20.0949668Z   Using cached langchain_core-0.3.75-py3-none-any.whl.metadata (5.7 kB)
+2026-12-14T13:09:20.0976845Z   Using cached langchain_core-0.3.74-py3-none-any.whl.metadata (5.8 kB)
+2026-12-14T13:09:20.0991446Z INFO: This is taking longer than usual. You might need to provide the dependency resolver with stricter constraints to reduce runtime. See https://pip.pypa.io/warnings/backtracking for guidance. If you want to abort this run, press Ctrl + C.
+2026-12-14T13:09:20.1007887Z   Using cached langchain_core-0.3.73-py3-none-any.whl.metadata (5.8 kB)
+2026-12-14T13:09:20.1035440Z   Using cached langchain_core-0.3.72-py3-none-any.whl.metadata (5.8 kB)
+2026-12-14T13:09:20.1062557Z   Using cached langchain_core-0.3.71-py3-none-any.whl.metadata (5.8 kB)
+2026-12-14T13:09:20.1090112Z   Using cached langchain_core-0.3.70-py3-none-any.whl.metadata (5.8 kB)
+2026-12-14T13:09:20.1117592Z   Using cached langchain_core-0.3.69-py3-none-any.whl.metadata (5.8 kB)
+2026-12-14T13:09:20.1146401Z   Using cached langchain_core-0.3.68-py3-none-any.whl.metadata (5.8 kB)
+2026-12-14T13:09:20.1174615Z   Using cached langchain_core-0.3.67-py3-none-any.whl.metadata (5.8 kB)
+2026-12-14T13:09:20.1201553Z   Using cached langchain_core-0.3.66-py3-none-any.whl.metadata (5.8 kB)
+2026-12-14T13:09:20.1229194Z   Using cached langchain_core-0.3.65-py3-none-any.whl.metadata (5.8 kB)
+2026-12-14T13:09:20.1266028Z   Using cached langchain_core-0.3.64-py3-none-any.whl.metadata (5.8 kB)
+2026-12-14T13:09:20.1293125Z   Using cached langchain_core-0.3.63-py3-none-any.whl.metadata (5.8 kB)
+2026-12-14T13:09:20.1485830Z Collecting jsonpatch<2.0,>=1.33 (from langchain-core<0.4.0,>=0.3.22->langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:20.1563704Z   Downloading jsonpatch-1.49-py3-none-any.whl.metadata (4.9 kB)
+2026-12-14T13:09:20.1984427Z Collecting packaging<25,>=23.2 (from langchain-core<0.4.0,>=0.3.22->langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:20.1999972Z   Using cached packaging-24.2-py3-none-any.whl.metadata (3.2 kB)
+2026-12-14T13:09:20.2157603Z Collecting jsonpointer>=3.8 (from jsonpatch<2.0,>=1.33->langchain-core<0.4.0,>=0.3.22->langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:20.2176100Z   Using cached jsonpointer-3.12-py3-none-any.whl.metadata (2.7 kB)
+2026-12-14T13:09:20.2250337Z Collecting langchain-text-splitters<0.4.0,>=0.3.0 (from langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:20.2265552Z   Using cached langchain_text_splitters-0.3.10-py3-none-any.whl.metadata (1.9 kB)
+2026-12-14T13:09:20.5054273Z Collecting orjson<4.0.0,>=3.9.14 (from langsmith<0.2.0,>=0.1.17->langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:20.5068685Z   Using cached orjson-3.13.0-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (42 kB)
+2026-12-14T13:09:20.5232666Z Collecting requests-toolbelt<2.0.0,>=1.0.0 (from langsmith<0.2.0,>=0.1.17->langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:20.5247226Z   Using cached requests_toolbelt-1.0.0-py2.py3-none-any.whl.metadata (14 kB)
+2026-12-14T13:09:20.5282361Z Requirement already satisfied: pip>=25.2 in /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages (from langchain-text-splitters<0.4.0,>=0.3.0->langchain==0.3.10->-r backend/requirements.txt (line 15)) (26.3)
+2026-12-14T13:09:20.5319484Z Collecting langchain-text-splitters<0.4.0,>=0.3.0 (from langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:20.5334458Z   Using cached langchain_text_splitters-0.3.9-py3-none-any.whl.metadata (1.9 kB)
+2026-12-14T13:09:20.5419237Z   Using cached langchain_text_splitters-0.3.8-py3-none-any.whl.metadata (1.9 kB)
+2026-12-14T13:09:20.6539342Z Collecting charset_normalizer<4,>=2 (from requests<3,>=2->langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:20.6555627Z   Using cached charset_normalizer-3.5.3-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (43 kB)
+2026-12-14T13:09:20.6786111Z Collecting urllib3<3,>=1.26 (from requests<3,>=2->langchain==0.3.10->-r backend/requirements.txt (line 15))
+2026-12-14T13:09:20.6801128Z   Using cached urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)
+2026-12-14T13:09:21.1550134Z Collecting regex (from tiktoken<1,>=0.7->langchain-openai==0.2.4->-r backend/requirements.txt (line 16))
+2026-12-14T13:09:21.1628706Z   Downloading regex-2026.12.10-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (42 kB)
+2026-12-14T13:09:21.2121954Z Collecting prompt_toolkit>=3.0.36 (from click-repl>=0.2.0->celery==5.4.0->-r backend/requirements.txt (line 10))
+2026-12-14T13:09:21.2136984Z   Using cached prompt_toolkit-3.0.53-py3-none-any.whl.metadata (6.4 kB)
+2026-12-14T13:09:21.2963451Z Collecting cffi>=2.0.0 (from cryptography>=3.4.0->PyJWT[crypto]==2.15.1->-r backend/requirements.txt (line 19))
+2026-12-14T13:09:21.2977006Z   Using cached cffi-2.1.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.5 kB)
+2026-12-14T13:09:21.3119499Z Collecting pycparser (from cffi>=2.0.0->cryptography>=3.4.0->PyJWT[crypto]==2.15.1->-r backend/requirements.txt (line 19))
+2026-12-14T13:09:21.3133753Z   Using cached pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
+2026-12-14T13:09:21.3649054Z Collecting wcwidth>=0.1.4 (from prompt_toolkit>=3.0.36->click-repl>=0.2.0->celery==5.4.0->-r backend/requirements.txt (line 10))
+2026-12-14T13:09:21.3664828Z   Using cached wcwidth-0.9.6-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (26 kB)
+2026-12-14T13:09:21.4156965Z Collecting huggingface-hub<3.0,>=0.16.4 (from tokenizers>=0.13.0->anthropic==0.37.0->-r backend/requirements.txt (line 14))
+2026-12-14T13:09:21.4235198Z   Downloading huggingface_hub-2.7.0-py3-none-any.whl.metadata (16 kB)
+2026-12-14T13:09:21.4588172Z Collecting filelock>=3.10.0 (from huggingface-hub<3.0,>=0.16.4->tokenizers>=0.13.0->anthropic==0.37.0->-r backend/requirements.txt (line 14))
+2026-12-14T13:09:21.4665601Z   Downloading filelock-4.5.3-py3-none-any.whl.metadata (2.3 kB)
+2026-12-14T13:09:21.4862267Z Collecting fsspec>=2023.5.0 (from huggingface-hub<3.0,>=0.16.4->tokenizers>=0.13.0->anthropic==0.37.0->-r backend/requirements.txt (line 14))
+2026-12-14T13:09:21.4876720Z   Using cached fsspec-2026.9.0-py3-none-any.whl.metadata (10 kB)
+2026-12-14T13:09:21.5360219Z Collecting hf-xet<2.0.0,>=1.8.0 (from huggingface-hub<3.0,>=0.16.4->tokenizers>=0.13.0->anthropic==0.37.0->-r backend/requirements.txt (line 14))
+2026-12-14T13:09:21.5438336Z   Downloading hf_xet-1.8.2-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (4.9 kB)
+2026-12-14T13:09:21.5626480Z Collecting httpx2<3,>=2.0.0 (from huggingface-hub<3.0,>=0.16.4->tokenizers>=0.13.0->anthropic==0.37.0->-r backend/requirements.txt (line 14))
+2026-12-14T13:09:21.5702549Z   Downloading httpx2-2.18.1-py3-none-any.whl.metadata (9.7 kB)
+2026-12-14T13:09:21.6094159Z Collecting httpcore2==2.18.1 (from httpx2<3,>=2.0.0->huggingface-hub<3.0,>=0.16.4->tokenizers>=0.13.0->anthropic==0.37.0->-r backend/requirements.txt (line 14))
+2026-12-14T13:09:21.6174966Z   Downloading httpcore2-2.18.1-py3-none-any.whl.metadata (31 kB)
+2026-12-14T13:09:21.6346508Z Collecting truststore>=0.10 (from httpx2<3,>=2.0.0->huggingface-hub<3.0,>=0.16.4->tokenizers>=0.13.0->anthropic==0.37.0->-r backend/requirements.txt (line 14))
+2026-12-14T13:09:21.6359540Z   Using cached truststore-0.10.5-py3-none-any.whl.metadata (4.5 kB)
+2026-12-14T13:09:21.6921550Z Collecting MarkupSafe>=2.0 (from Mako->alembic==1.13.2->-r backend/requirements.txt (line 7))
+2026-12-14T13:09:21.6935334Z   Using cached markupsafe-3.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.7 kB)
+2026-12-14T13:09:21.7033194Z Using cached jsonschema-4.25.1-py3-none-any.whl (90 kB)
+2026-12-14T13:09:21.7047156Z Using cached rfc3339_validator-0.1.4-py2.py3-none-any.whl (3.5 kB)
+2026-12-14T13:09:21.7059241Z Using cached fastapi-0.115.0-py3-none-any.whl (94 kB)
+2026-12-14T13:09:21.7072263Z Using cached pydantic-2.9.2-py3-none-any.whl (434 kB)
+2026-12-14T13:09:21.7087677Z Using cached uvicorn-0.32.0-py3-none-any.whl (63 kB)
+2026-12-14T13:09:21.7100497Z Using cached pydantic_settings-2.4.0-py3-none-any.whl (23 kB)
+2026-12-14T13:09:21.7113116Z Using cached SQLAlchemy-2.0.32-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (3.2 MB)
+2026-12-14T13:09:21.7138350Z Using cached alembic-1.13.2-py3-none-any.whl (232 kB)
+2026-12-14T13:09:21.7151817Z Using cached psycopg2_binary-2.9.9-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (3.0 MB)
+2026-12-14T13:09:21.7175963Z Using cached redis-5.0.7-py3-none-any.whl (252 kB)
+2026-12-14T13:09:21.7189367Z Using cached celery-5.4.0-py3-none-any.whl (425 kB)
+2026-12-14T13:09:21.7204034Z Using cached python_multipart-0.0.9-py3-none-any.whl (22 kB)
+2026-12-14T13:09:21.7215765Z Using cached httpx-0.27.2-py3-none-any.whl (76 kB)
+2026-12-14T13:09:21.7228420Z Using cached anthropic-0.37.0-py3-none-any.whl (945 kB)
+2026-12-14T13:09:21.7245101Z Using cached langchain-0.3.10-py3-none-any.whl (1.0 MB)
+2026-12-14T13:09:21.7262056Z Using cached langchain_openai-0.2.4-py3-none-any.whl (50 kB)
+2026-12-14T13:09:21.7274847Z Using cached PyYAML-6.0.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (757 kB)
+2026-12-14T13:09:21.7290372Z Using cached python_jose-3.3.0-py2.py3-none-any.whl (33 kB)
+2026-12-14T13:09:21.7302893Z Using cached pyjwt-2.15.1-py3-none-any.whl (33 kB)
+2026-12-14T13:09:21.7315076Z Using cached passlib-1.7.4-py2.py3-none-any.whl (525 kB)
+2026-12-14T13:09:21.7329898Z Using cached python_dotenv-1.0.1-py3-none-any.whl (19 kB)
+2026-12-14T13:09:21.7342054Z Using cached pydantic_core-2.23.4-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (2.1 MB)
+2026-12-14T13:09:21.7362818Z Using cached openai-1.109.1-py3-none-any.whl (948 kB)
+2026-12-14T13:09:21.7379693Z Using cached aiohttp-3.14.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (1.9 MB)
+2026-12-14T13:09:21.7400575Z Using cached anyio-4.16.0-py3-none-any.whl (134 kB)
+2026-12-14T13:09:21.7414111Z Using cached billiard-4.3.2-py3-none-any.whl (90 kB)
+2026-12-14T13:09:21.7426637Z Using cached click-8.5.1-py3-none-any.whl (126 kB)
+2026-12-14T13:09:21.7439429Z Using cached distro-1.9.0-py3-none-any.whl (20 kB)
+2026-12-14T13:09:21.7451656Z Using cached httpcore-1.0.9-py3-none-any.whl (78 kB)
+2026-12-14T13:09:21.7464512Z Using cached jiter-0.19.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (337 kB)
+2026-12-14T13:09:21.7478760Z Using cached kombu-5.7.0-py3-none-any.whl (266 kB)
+2026-12-14T13:09:21.7492376Z Using cached vine-5.1.0-py3-none-any.whl (9.6 kB)
+2026-12-14T13:09:21.7504615Z Using cached langchain_core-0.3.63-py3-none-any.whl (438 kB)
+2026-12-14T13:09:21.7584003Z Downloading jsonpatch-1.49-py3-none-any.whl (27 kB)
+2026-12-14T13:09:21.7629463Z Using cached langsmith-0.1.147-py3-none-any.whl (311 kB)
+2026-12-14T13:09:21.7644147Z Using cached langchain_text_splitters-0.3.8-py3-none-any.whl (32 kB)
+2026-12-14T13:09:21.7657004Z Using cached multidict-7.2.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (510 kB)
+2026-12-14T13:09:21.7672048Z Using cached numpy-1.26.4-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (18.3 MB)
+2026-12-14T13:09:21.7756450Z Using cached orjson-3.13.0-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (130 kB)
+2026-12-14T13:09:21.7769352Z Using cached packaging-24.2-py3-none-any.whl (65 kB)
+2026-12-14T13:09:21.7781818Z Using cached requests-2.34.2-py3-none-any.whl (73 kB)
+2026-12-14T13:09:21.7794704Z Using cached charset_normalizer-3.5.3-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (263 kB)
+2026-12-14T13:09:21.7872368Z Downloading idna-3.22-py3-none-any.whl (70 kB)
+2026-12-14T13:09:21.7927131Z Using cached requests_toolbelt-1.0.0-py2.py3-none-any.whl (54 kB)
+2026-12-14T13:09:21.7941399Z Using cached starlette-0.38.6-py3-none-any.whl (71 kB)
+2026-12-14T13:09:21.7955014Z Using cached tenacity-9.2.1-py3-none-any.whl (32 kB)
+2026-12-14T13:09:21.7967243Z Using cached tiktoken-0.14.0-cp311-cp311-manylinux_2_28_x86_64.whl (1.2 MB)
+2026-12-14T13:09:21.7984984Z Using cached typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+2026-12-14T13:09:21.7997373Z Using cached urllib3-2.8.0-py3-none-any.whl (135 kB)
+2026-12-14T13:09:21.8011352Z Using cached yarl-1.25.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (117 kB)
+2026-12-14T13:09:21.8024899Z Using cached aiohappyeyeballs-2.7.1-py3-none-any.whl (15 kB)
+2026-12-14T13:09:21.8036819Z Using cached aiosignal-1.4.0-py3-none-any.whl (7.5 kB)
+2026-12-14T13:09:21.8048566Z Using cached amqp-5.4.2-py3-none-any.whl (51 kB)
+2026-12-14T13:09:21.8061115Z Using cached annotated_types-0.8.0-py3-none-any.whl (13 kB)
+2026-12-14T13:09:21.8074167Z Using cached attrs-26.1.0-py3-none-any.whl (67 kB)
+2026-12-14T13:09:21.8087639Z Using cached bcrypt-5.1.0-cp39-abi3-manylinux_2_34_x86_64.whl (265 kB)
+2026-12-14T13:09:21.8102208Z Using cached certifi-2026.11.20-py3-none-any.whl (127 kB)
+2026-12-14T13:09:21.8115468Z Using cached click_didyoumean-0.3.1-py3-none-any.whl (3.6 kB)
+2026-12-14T13:09:21.8127492Z Using cached click_plugins-1.1.1.2-py2.py3-none-any.whl (11 kB)
+2026-12-14T13:09:21.8139416Z Using cached click_repl-0.4.1-py3-none-any.whl (14 kB)
+2026-12-14T13:09:21.8152875Z Using cached cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl (4.9 MB)
+2026-12-14T13:09:21.8186257Z Using cached cffi-2.1.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (217 kB)
+2026-12-14T13:09:21.8199882Z Using cached ecdsa-0.19.2-py2.py3-none-any.whl (150 kB)
+2026-12-14T13:09:21.8214058Z Using cached frozenlist-1.8.0-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (231 kB)
+2026-12-14T13:09:21.8227577Z Using cached greenlet-3.5.6-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (624 kB)
+2026-12-14T13:09:21.8246166Z Using cached h11-0.16.0-py3-none-any.whl (37 kB)
+2026-12-14T13:09:21.8260196Z Using cached httptools-0.9.0-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (499 kB)
+2026-12-14T13:09:21.8275271Z Using cached jsonpointer-3.12-py3-none-any.whl (10 kB)
+2026-12-14T13:09:21.8287522Z Using cached jsonschema_specifications-2025.9.1-py3-none-any.whl (18 kB)
+2026-12-14T13:09:21.8299681Z Using cached prompt_toolkit-3.0.53-py3-none-any.whl (392 kB)
+2026-12-14T13:09:21.8315182Z Using cached propcache-0.5.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (235 kB)
+2026-12-14T13:09:21.8329707Z Using cached python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+2026-12-14T13:09:21.8343238Z Using cached referencing-0.37.0-py3-none-any.whl (26 kB)
+2026-12-14T13:09:21.8357304Z Using cached rpds_py-2026.9.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (375 kB)
+2026-12-14T13:09:21.8372137Z Using cached six-1.17.0-py2.py3-none-any.whl (11 kB)
+2026-12-14T13:09:21.8385585Z Using cached tokenizers-0.23.3-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (3.4 MB)
+2026-12-14T13:09:21.8477286Z Downloading huggingface_hub-2.7.0-py3-none-any.whl (869 kB)
+2026-12-14T13:09:21.8750025Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 870.0/870.0 kB 40.9 MB/s  0:00:00
+2026-12-14T13:09:21.8832523Z Downloading hf_xet-1.8.2-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (4.4 MB)
+2026-12-14T13:09:21.9252969Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.4/4.4 MB 105.7 MB/s  0:00:00
+2026-12-14T13:09:21.9333703Z Downloading httpx2-2.18.1-py3-none-any.whl (99 kB)
+2026-12-14T13:09:21.9445311Z Downloading httpcore2-2.18.1-py3-none-any.whl (87 kB)
+2026-12-14T13:09:21.9563392Z Downloading filelock-4.5.3-py3-none-any.whl (249 kB)
+2026-12-14T13:09:21.9617596Z Using cached fsspec-2026.9.0-py3-none-any.whl (221 kB)
+2026-12-14T13:09:21.9632584Z Using cached tqdm-4.70.1-py3-none-any.whl (80 kB)
+2026-12-14T13:09:21.9646630Z Using cached truststore-0.10.5-py3-none-any.whl (19 kB)
+2026-12-14T13:09:21.9659786Z Using cached tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+2026-12-14T13:09:21.9740703Z Downloading uvloop-0.24.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (4.0 MB)
+2026-12-14T13:09:22.0078985Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.0/4.0 MB 118.2 MB/s  0:00:00
+2026-12-14T13:09:22.0095754Z Using cached watchfiles-1.3.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (458 kB)
+2026-12-14T13:09:22.0116272Z Using cached wcwidth-0.9.6-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (827 kB)
+2026-12-14T13:09:22.0134082Z Using cached websockets-17.4-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (226 kB)
+2026-12-14T13:09:22.0149109Z Using cached mako-1.4.3-py3-none-any.whl (80 kB)
+2026-12-14T13:09:22.0163429Z Using cached markupsafe-3.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
+2026-12-14T13:09:22.0176637Z Using cached pyasn1-0.6.5-py3-none-any.whl (84 kB)
+2026-12-14T13:09:22.0190502Z Using cached pycparser-3.12-py3-none-any.whl (62 kB)
+2026-12-14T13:09:22.0273525Z Downloading regex-2026.12.10-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (817 kB)
+2026-12-14T13:09:22.0544054Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 817.0/817.0 kB 23.2 MB/s  0:00:00
+2026-12-14T13:09:22.0558924Z Using cached rsa-4.9.1-py3-none-any.whl (34 kB)
+2026-12-14T13:09:22.0573194Z Using cached sniffio-1.3.1-py3-none-any.whl (10 kB)
+2026-12-14T13:09:22.5581239Z Installing collected packages: passlib, websockets, wcwidth, vine, uvloop, urllib3, tzdata, typing-extensions, truststore, tqdm, tenacity, sniffio, six, rpds-py, regex, redis, pyyaml, python-multipart, python-dotenv, PyJWT, pycparser, pyasn1, psycopg2-binary, propcache, packaging, orjson, numpy, multidict, MarkupSafe, jsonpointer, jiter, idna, httptools, hf-xet, h11, greenlet, fsspec, frozenlist, filelock, distro, click, charset_normalizer, certifi, billiard, bcrypt, attrs, annotated-types, aiohappyeyeballs, yarl, uvicorn, sqlalchemy, rsa, rfc3339-validator, requests, referencing, python-dateutil, pydantic-core, prompt_toolkit, Mako, jsonpatch, httpcore2, httpcore, ecdsa, click-plugins, click-didyoumean, cffi, anyio, amqp, aiosignal, watchfiles, tiktoken, starlette, requests-toolbelt, python-jose, pydantic, kombu, jsonschema-specifications, httpx2, httpx, cryptography, click-repl, alembic, aiohttp, pydantic-settings, openai, langsmith, jsonschema, huggingface-hub, fastapi, celery, tokenizers, langchain-core, langchain-text-splitters, langchain-openai, anthropic, langchain
+2026-12-14T13:09:31.6042514Z 
+2026-12-14T13:09:31.6081097Z Successfully installed Mako-1.4.3 MarkupSafe-3.0.4 PyJWT-2.15.1 aiohappyeyeballs-2.7.1 aiohttp-3.14.5 aiosignal-1.4.0 alembic-1.13.2 amqp-5.4.2 annotated-types-0.8.0 anthropic-0.37.0 anyio-4.16.0 attrs-26.1.0 bcrypt-5.1.0 billiard-4.3.2 celery-5.4.0 certifi-2026.11.20 cffi-2.1.1 charset_normalizer-3.5.3 click-8.5.1 click-didyoumean-0.3.1 click-plugins-1.1.1.2 click-repl-0.4.1 cryptography-51.0.1 distro-1.9.0 ecdsa-0.19.2 fastapi-0.115.0 filelock-4.5.3 frozenlist-1.8.0 fsspec-2026.9.0 greenlet-3.5.6 h11-0.16.0 hf-xet-1.8.2 httpcore-1.0.9 httpcore2-2.18.1 httptools-0.9.0 httpx-0.27.2 httpx2-2.18.1 huggingface-hub-2.7.0 idna-3.22 jiter-0.19.0 jsonpatch-1.49 jsonpointer-3.12 jsonschema-4.25.1 jsonschema-specifications-2025.9.1 kombu-5.7.0 langchain-0.3.10 langchain-core-0.3.63 langchain-openai-0.2.4 langchain-text-splitters-0.3.8 langsmith-0.1.147 multidict-7.2.1 numpy-1.26.4 openai-1.109.1 orjson-3.13.0 packaging-24.2 passlib-1.7.4 prompt_toolkit-3.0.53 propcache-0.5.4 psycopg2-binary-2.9.9 pyasn1-0.6.5 pycparser-3.12 pydantic-2.9.2 pydantic-core-2.23.4 pydantic-settings-2.4.0 python-dateutil-4.0.0 python-dotenv-1.0.1 python-jose-3.3.0 python-multipart-0.0.9 pyyaml-6.0.1 redis-5.0.7 referencing-0.37.0 regex-2026.12.10 requests-2.34.2 requests-toolbelt-1.0.0 rfc3339-validator-0.1.4 rpds-py-2026.9.1 rsa-4.9.1 six-1.17.0 sniffio-1.3.1 sqlalchemy-2.0.32 starlette-0.38.6 tenacity-9.2.1 tiktoken-0.14.0 tokenizers-0.23.3 tqdm-4.70.1 truststore-0.10.5 typing-extensions-4.16.0 tzdata-2026.6 urllib3-2.8.0 uvicorn-0.32.0 uvloop-0.24.0 vine-5.1.0 watchfiles-1.3.0 wcwidth-0.9.6 websockets-17.4 yarl-1.25.1
+2026-12-14T13:09:31.6089344Z 
+2026-12-14T13:09:31.6089766Z [notice] A new release of pip is available: 26.3 -> 26.3.1
+2026-12-14T13:09:31.6090302Z [notice] To update, run: pip install --upgrade pip
+2026-12-14T13:09:32.1247008Z ##[group]Run python -m unittest discover -s tests -v
+2026-12-14T13:09:32.1247597Z [36;1mpython -m unittest discover -s tests -v[0m
+2026-12-14T13:09:32.1278949Z shell: /usr/bin/bash -e {0}
+2026-12-14T13:09:32.1279332Z env:
+2026-12-14T13:09:32.1279765Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-14T13:09:32.1280353Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+2026-12-14T13:09:32.1280884Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-14T13:09:32.1281372Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-14T13:09:32.1281879Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-14T13:09:32.1282520Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+2026-12-14T13:09:32.1283318Z   DATABASE_URL: sqlite:////home/runner/work/_temp/trade-ci.sqlite
+2026-12-14T13:09:32.1283753Z ##[endgroup]
+2026-12-14T13:09:33.0816276Z /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pydantic/_internal/_fields.py:132: UserWarning: Field "model_used" in ResearchMemoResponse has conflict with protected namespace "model_".
+2026-12-14T13:09:33.0817724Z 
+2026-12-14T13:09:33.0818532Z You may be able to resolve this warning by setting `model_config['protected_namespaces'] = ()`.
+2026-12-14T13:09:33.0819579Z   warnings.warn(
+2026-12-14T13:09:33.5885471Z test_auth_diagnostics_are_formatted_to_dedicated_stream (test_account.AccountTests.test_auth_diagnostics_are_formatted_to_dedicated_stream) ... ok
+2026-12-14T13:09:33.9595971Z test_concurrent_first_time_setup_creates_one_owned_workspace (test_account.AccountTests.test_concurrent_first_time_setup_creates_one_owned_workspace) ... 2026-12-14 13:09:33,959 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=cf3bda27b2df42aa stage=session outcome=created duration_ms=0 proxy_present=False custom_ca_present=False reason=None
+2026-12-14T13:09:34.0598578Z ok
+2026-12-14T13:09:34.9500961Z test_environment_presence_detects_empty_and_nonempty_values (test_account.AccountTests.test_environment_presence_detects_empty_and_nonempty_values) ... ok
+2026-12-14T13:09:35.4425161Z test_environment_presence_is_false_when_names_are_absent (test_account.AccountTests.test_environment_presence_is_false_when_names_are_absent) ... ok
+2026-12-14T13:09:35.5287536Z test_existing_browser_session_gets_page_access_and_logout_revokes_it (test_account.AccountTests.test_existing_browser_session_gets_page_access_and_logout_revokes_it) ... 2026-12-14 13:09:35,528 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=a7aa8828f194470f stage=session outcome=created duration_ms=0 proxy_present=False custom_ca_present=False reason=None
+2026-12-14T13:09:35.5576342Z ok
+2026-12-14T13:09:35.7560505Z test_invalid_google_signature_returns_401_with_sanitized_log (test_account.AccountTests.test_invalid_google_signature_returns_401_with_sanitized_log) ... ok
+2026-12-14T13:09:35.8338963Z test_jwks_connection_failure_is_sanitized_503_without_session (test_account.AccountTests.test_jwks_connection_failure_is_sanitized_503_without_session) ... 2026-12-14 13:09:35,833 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=0fad6f3e4d514fb4 stage=jwks outcome=connection-failure duration_ms=0 proxy_present=False custom_ca_present=False reason=unknown
+2026-12-14T13:09:35.8399466Z ok
+2026-12-14T13:09:35.9404528Z test_jwks_connection_failure_returns_503_with_sanitized_log (test_account.AccountTests.test_jwks_connection_failure_returns_503_with_sanitized_log) ... ok
+2026-12-14T13:09:36.0114280Z test_jwks_failure_reason_codes_are_whitelisted (test_account.AccountTests.test_jwks_failure_reason_codes_are_whitelisted) ... ok
+2026-12-14T13:09:36.1114789Z test_local_admin_requires_opt_in_loopback_and_development_for_login_and_session (test_account.AccountTests.test_local_admin_requires_opt_in_loopback_and_development_for_login_and_session) ... ok
+2026-12-14T13:09:36.1859747Z test_missing_and_expired_challenges_are_rejected (test_account.AccountTests.test_missing_and_expired_challenges_are_rejected) ... 2026-12-14 13:09:36,185 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=4bff492d330e493e stage=challenge outcome=missing-cookie duration_ms=0 proxy_present=False custom_ca_present=False reason=None
+2026-12-14T13:09:36.2019031Z 2026-12-14 13:09:36,201 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=451d4537d192489b stage=challenge outcome=not-consumed duration_ms=0 proxy_present=False custom_ca_present=False reason=None
+2026-12-14T13:09:36.2077469Z ok
+2026-12-14T13:09:36.2916175Z test_missing_challenge_cookie_returns_401_with_sanitized_log (test_account.AccountTests.test_missing_challenge_cookie_returns_401_with_sanitized_log) ... ok
+2026-12-14T13:09:36.3936183Z test_missing_nonce_claim_returns_401_with_sanitized_log (test_account.AccountTests.test_missing_nonce_claim_returns_401_with_sanitized_log) ... ok
+2026-12-14T13:09:36.4785088Z test_one_time_verified_login_and_private_onboarding (test_account.AccountTests.test_one_time_verified_login_and_private_onboarding) ... 2026-12-14 13:09:36,478 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=5a66f7af4ae64c6c stage=session outcome=created duration_ms=0 proxy_present=False custom_ca_present=False reason=None
+2026-12-14T13:09:36.4834856Z 2026-12-14 13:09:36,483 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=5530538510864973 stage=challenge outcome=not-consumed duration_ms=0 proxy_present=False custom_ca_present=False reason=None
+2026-12-14T13:09:36.5195286Z 2026-12-14 13:09:36,519 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=c113e2321e1145c2 stage=session outcome=created duration_ms=0 proxy_present=False custom_ca_present=False reason=None
+2026-12-14T13:09:36.5336455Z 2026-12-14 13:09:36,533 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=4a133c6bd1044298 stage=session outcome=created duration_ms=0 proxy_present=False custom_ca_present=False reason=None
+2026-12-14T13:09:36.5371757Z ok
+2026-12-14T13:09:36.6247844Z test_reason_code_mapper_bounds_os_errors_and_url_errors (test_account.AccountTests.test_reason_code_mapper_bounds_os_errors_and_url_errors) ... ok
+2026-12-14T13:09:36.7175650Z test_rejected_google_credentials_return_401_with_sanitized_logs (test_account.AccountTests.test_rejected_google_credentials_return_401_with_sanitized_logs) ... ok
+2026-12-14T13:09:36.8882537Z test_rejects_unverified_tokens_and_expired_sessions (test_account.AccountTests.test_rejects_unverified_tokens_and_expired_sessions) ... 2026-12-14 13:09:36,887 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=3f219ac15dee41f0 stage=jwt-decode outcome=rejected duration_ms=0 proxy_present=False custom_ca_present=False reason=InvalidSignatureError
+2026-12-14T13:09:36.8928512Z 2026-12-14 13:09:36,892 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=049c8f2dd40e4fb9 stage=jwt-decode outcome=rejected duration_ms=0 proxy_present=False custom_ca_present=False reason=InvalidAudienceError
+2026-12-14T13:09:36.8967589Z 2026-12-14 13:09:36,896 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=87add476aa074a1a stage=jwt-decode outcome=rejected duration_ms=0 proxy_present=False custom_ca_present=False reason=InvalidIssuerError
+2026-12-14T13:09:36.9011417Z 2026-12-14 13:09:36,900 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=a57bd427efd04ab4 stage=jwt-decode outcome=rejected duration_ms=0 proxy_present=False custom_ca_present=False reason=ExpiredSignatureError
+2026-12-14T13:09:36.9054024Z 2026-12-14 13:09:36,905 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=10ceeeb34df041de stage=claims outcome=rejected duration_ms=0 proxy_present=False custom_ca_present=False reason=claims-policy
+2026-12-14T13:09:36.9105682Z 2026-12-14 13:09:36,910 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=aec5fe47e7064340 stage=challenge outcome=not-consumed duration_ms=0 proxy_present=False custom_ca_present=False reason=None
+2026-12-14T13:09:36.9211612Z 2026-12-14 13:09:36,920 INFO app.api.v1.endpoints.account event=google.auth.verify correlation_id=18465ed5da624371 stage=session outcome=created duration_ms=0 proxy_present=False custom_ca_present=False reason=None
+2026-12-14T13:09:36.9304447Z ok
+2026-12-14T13:09:37.0596093Z test_successful_google_login_emits_created_session_without_secrets (test_account.AccountTests.test_successful_google_login_emits_created_session_without_secrets) ... ok
+2026-12-14T13:09:37.1413370Z test_unconsumed_challenge_returns_401_with_sanitized_log (test_account.AccountTests.test_unconsumed_challenge_returns_401_with_sanitized_log) ... ok
+2026-12-14T13:09:37.2018677Z test_writes_require_frontend_origin_and_unconfigured_login_is_explicit (test_account.AccountTests.test_writes_require_frontend_origin_and_unconfigured_login_is_explicit) ... ok
+2026-12-14T13:09:37.3714987Z test_unimplemented_tasks_return_no_generated_output (test_ai_tasks.AITaskTests.test_unimplemented_tasks_return_no_generated_output) ... ok
+2026-12-14T13:09:37.3716737Z test_both_strategies_apply_minimum_commission_to_low_notional_orders (test_baseline_costs.BaselineOrderCostTests.test_both_strategies_apply_minimum_commission_to_low_notional_orders) ... ok
+2026-12-14T13:09:37.3719167Z test_both_strategies_cost_the_full_buy_and_sell_orders (test_baseline_costs.BaselineOrderCostTests.test_both_strategies_cost_the_full_buy_and_sell_orders) ... ok
+2026-12-14T13:09:37.3724174Z test_hold_has_no_proposed_order_or_transaction_cost (test_baseline_costs.BaselineOrderCostTests.test_hold_has_no_proposed_order_or_transaction_cost) ... ok
+2026-12-14T13:09:37.3725737Z test_sell_cost_uses_the_price_quoted_in_the_plan (test_baseline_costs.BaselineOrderCostTests.test_sell_cost_uses_the_price_quoted_in_the_plan) ... ok
+2026-12-14T13:09:37.3727106Z test_single_unit_buy_still_uses_minimum_commission (test_baseline_costs.BaselineOrderCostTests.test_single_unit_buy_still_uses_minimum_commission) ... ok
+2026-12-14T13:09:37.3824555Z test_persisted_legacy_payloads_adapt_through_the_response_schema (test_cost_semantics.CostProvenancePersistenceTests.test_persisted_legacy_payloads_adapt_through_the_response_schema) ... ok
+2026-12-14T13:09:37.4553436Z test_quote_validation_and_fallback_before_persistence (test_cost_semantics.CostProvenancePersistenceTests.test_quote_validation_and_fallback_before_persistence) ... ok
+2026-12-14T13:09:37.4692944Z test_signal_record_persists_cost_model_version (test_cost_semantics.CostProvenancePersistenceTests.test_signal_record_persists_cost_model_version) ... ok
+2026-12-14T13:09:37.4695336Z test_baseline_plans_report_cost_model_version (test_cost_semantics.CostSemanticsTests.test_baseline_plans_report_cost_model_version) ... ok
+2026-12-14T13:09:37.4696856Z test_cost_schema_normalizes_legacy_versions (test_cost_semantics.CostSemanticsTests.test_cost_schema_normalizes_legacy_versions) ... ok
+2026-12-14T13:09:37.4698905Z test_effective_rate_tracks_total_when_minimum_does_not_apply (test_cost_semantics.CostSemanticsTests.test_effective_rate_tracks_total_when_minimum_does_not_apply) ... ok
+2026-12-14T13:09:37.5682995Z test_independent_schedule_oracle_matches_every_field (test_cost_semantics.CostSemanticsTests.test_independent_schedule_oracle_matches_every_field) ... ok
+2026-12-14T13:09:37.5685282Z test_missing_cost_model_version_resolves_to_legacy (test_cost_semantics.CostSemanticsTests.test_missing_cost_model_version_resolves_to_legacy) ... ok
+2026-12-14T13:09:37.5687124Z test_non_positive_notional_is_rejected (test_cost_semantics.CostSemanticsTests.test_non_positive_notional_is_rejected) ... ok
+2026-12-14T13:09:37.5688688Z test_replay_uses_last_observation_or_unknown_time (test_cost_semantics.CostSemanticsTests.test_replay_uses_last_observation_or_unknown_time) ... ok
+2026-12-14T13:09:37.5690477Z test_schedule_rate_excludes_minimum_commission (test_cost_semantics.CostSemanticsTests.test_schedule_rate_excludes_minimum_commission) ... ok
+2026-12-14T13:09:37.5699022Z test_signal_request_bounds_and_timeline (test_cost_semantics.CostSemanticsTests.test_signal_request_bounds_and_timeline) ... ok
+2026-12-14T13:09:37.5700581Z test_signal_response_normalizes_top_level_version (test_cost_semantics.CostSemanticsTests.test_signal_response_normalizes_top_level_version) ... ok
+2026-12-14T13:09:37.5775679Z test_api_serves_only_published_market_snapshot (test_deployment.DeploymentTests.test_api_serves_only_published_market_snapshot) ... ok
+2026-12-14T13:09:37.6094893Z test_committed_plans_and_concurrent_chat_turns_survive_reconnect (test_deployment.DeploymentTests.test_committed_plans_and_concurrent_chat_turns_survive_reconnect) ... ok
+2026-12-14T13:09:37.6096922Z test_failed_integrity_check_rolls_back_the_migration (test_deployment.DeploymentTests.test_failed_integrity_check_rolls_back_the_migration)
+2026-12-14T13:09:37.6631740Z A migration that cannot pass the FK check keeps no partial repairs. ... ok
+2026-12-14T13:09:37.6633461Z test_initializer_rolls_back_new_tables_on_failure (test_deployment.DeploymentTests.test_initializer_rolls_back_new_tables_on_failure)
+2026-12-14T13:09:37.7159857Z The initializer's table creation shares the migration transaction. ... ok
+2026-12-14T13:09:37.7161227Z test_migration_upgrades_a_populated_legacy_database (test_deployment.DeploymentTests.test_migration_upgrades_a_populated_legacy_database)
+2026-12-14T13:09:37.8137777Z A PR #13-style database matches a fresh install and keeps its history. ... ok
+2026-12-14T13:09:37.8216952Z test_production_template_loads_with_private_key (test_deployment.DeploymentTests.test_production_template_loads_with_private_key) ... ok
+2026-12-14T13:09:37.8513345Z test_pythonanywhere_init_publishes_and_repairs_the_api_snapshot (test_deployment.DeploymentTests.test_pythonanywhere_init_publishes_and_repairs_the_api_snapshot) ... Snapshot published with feed errors or empty results. Run pa_site.py collect to retry.
+2026-12-14T13:09:37.8653558Z Snapshot published with feed errors or empty results. Run pa_site.py collect to retry.
+2026-12-14T13:09:37.8695550Z ok
+2026-12-14T13:09:37.9218215Z test_dev_research_access_is_explicitly_opt_in_and_local_only (test_endpoint_auth_matrix.DevelopmentResearchAccessTests.test_dev_research_access_is_explicitly_opt_in_and_local_only) ... ok
+2026-12-14T13:09:37.9295884Z test_dev_auth_configuration_is_rejected_outside_development (test_endpoint_auth_matrix.EndpointAuthMatrixTests.test_dev_auth_configuration_is_rejected_outside_development) ... ok
+2026-12-14T13:09:37.9305472Z test_dev_auth_defaults_off (test_endpoint_auth_matrix.EndpointAuthMatrixTests.test_dev_auth_defaults_off) ... ok
+2026-12-14T13:09:37.9660739Z test_matrix_covers_openapi_operations_and_local_login (test_endpoint_auth_matrix.EndpointAuthMatrixTests.test_matrix_covers_openapi_operations_and_local_login) ... ok
+2026-12-14T13:09:37.9823543Z test_research_endpoints_require_a_research_role (test_endpoint_auth_matrix.EndpointAuthMatrixTests.test_research_endpoints_require_a_research_role) ... ok
+2026-12-14T13:09:37.9883984Z test_orders_and_positions_mark_each_fixture_as_unverified (test_fixture_provenance.FixtureProvenanceTests.test_orders_and_positions_mark_each_fixture_as_unverified) ... ok
+2026-12-14T13:09:37.9891056Z test_buy_stop_gap_cannot_spend_more_than_paper_buying_power (test_gold_paper.GoldPaperTest.test_buy_stop_gap_cannot_spend_more_than_paper_buying_power) ... ok
+2026-12-14T13:09:37.9897008Z test_expiry_preserves_partial_holding_flatten_uses_available_bid (test_gold_paper.GoldPaperTest.test_expiry_preserves_partial_holding_flatten_uses_available_bid) ... ok
+2026-12-14T13:09:38.2281727Z test_public_cli_and_reproducible_fills (test_gold_paper.GoldPaperTest.test_public_cli_and_reproducible_fills) ... ok
+2026-12-14T13:09:38.2293418Z test_reject_unusable_quote (test_gold_paper.GoldPaperTest.test_reject_unusable_quote) ... ok
+2026-12-14T13:09:38.2307360Z test_risk_and_account_limits (test_gold_paper.GoldPaperTest.test_risk_and_account_limits) ... ok
+2026-12-14T13:09:38.2327205Z test_signal_schema_geometry_and_time (test_gold_paper.GoldPaperTest.test_signal_schema_geometry_and_time) ... ok
+2026-12-14T13:09:38.2333222Z test_stop_trigger_partial_fill_and_gap (test_gold_paper.GoldPaperTest.test_stop_trigger_partial_fill_and_gap) ... ok
+2026-12-14T13:09:38.2364234Z test_dataset_can_record_distinct_source_and_retrieval_times (test_research_experiment_manifest.ResearchExperimentManifestTests.test_dataset_can_record_distinct_source_and_retrieval_times) ... ok
+2026-12-14T13:09:38.2367050Z test_digest_identity_across_inputs_and_outputs (test_research_experiment_manifest.ResearchExperimentManifestTests.test_digest_identity_across_inputs_and_outputs) ... ok
+2026-12-14T13:09:38.2376729Z test_experiment_identity_and_revision_are_required (test_research_experiment_manifest.ResearchExperimentManifestTests.test_experiment_identity_and_revision_are_required) ... ok
+2026-12-14T13:09:38.2433672Z test_failed_run_can_omit_outputs_but_retained_artifacts_need_hashes (test_research_experiment_manifest.ResearchExperimentManifestTests.test_failed_run_can_omit_outputs_but_retained_artifacts_need_hashes) ... ok
+2026-12-14T13:09:38.2466760Z test_fold_requires_timestamp_boundaries (test_research_experiment_manifest.ResearchExperimentManifestTests.test_fold_requires_timestamp_boundaries) ... ok
+2026-12-14T13:09:38.2518736Z test_incomplete_or_malformed_dataset_is_rejected (test_research_experiment_manifest.ResearchExperimentManifestTests.test_incomplete_or_malformed_dataset_is_rejected) ... ok
+2026-12-14T13:09:38.2523840Z test_invalid_windows_return_errors (test_research_experiment_manifest.ResearchExperimentManifestTests.test_invalid_windows_return_errors) ... ok
+2026-12-14T13:09:38.2633797Z test_planned_run_cannot_claim_execution_or_review (test_research_experiment_manifest.ResearchExperimentManifestTests.test_planned_run_cannot_claim_execution_or_review) ... ok
+2026-12-14T13:09:38.2687338Z test_reviewed_run_requires_reviewer_and_evidence (test_research_experiment_manifest.ResearchExperimentManifestTests.test_reviewed_run_requires_reviewer_and_evidence) ... ok
+2026-12-14T13:09:38.2740164Z test_runner_configuration_is_required (test_research_experiment_manifest.ResearchExperimentManifestTests.test_runner_configuration_is_required) ... ok
+2026-12-14T13:09:38.2741722Z test_sample_input_hashes_match_lf_repository_fixtures (test_research_experiment_manifest.ResearchExperimentManifestTests.test_sample_input_hashes_match_lf_repository_fixtures) ... ok
+2026-12-14T13:09:38.3103952Z test_schema_and_sample_validate (test_research_experiment_manifest.ResearchExperimentManifestTests.test_schema_and_sample_validate) ... ok
+2026-12-14T13:09:38.3160595Z test_success_requires_execution_timestamps_and_hashed_output (test_research_experiment_manifest.ResearchExperimentManifestTests.test_success_requires_execution_timestamps_and_hashed_output) ... ok
+2026-12-14T13:09:38.3188696Z test_adjacent_fold_windows_and_submicrosecond_precision_are_valid (test_research_manifest_adversarial.ResearchManifestAdversarialTests.test_adjacent_fold_windows_and_submicrosecond_precision_are_valid) ... ok
+2026-12-14T13:09:38.3226687Z test_bad_hash_syntax_and_well_formed_mismatched_bytes_are_distinct (test_research_manifest_adversarial.ResearchManifestAdversarialTests.test_bad_hash_syntax_and_well_formed_mismatched_bytes_are_distinct) ... ok
+2026-12-14T13:09:38.3248451Z test_conflicting_digests_for_one_reference_are_rejected (test_research_manifest_adversarial.ResearchManifestAdversarialTests.test_conflicting_digests_for_one_reference_are_rejected) ... ok
+2026-12-14T13:09:38.3318960Z test_cross_fold_test_windows_are_half_open_and_disjoint (test_research_manifest_adversarial.ResearchManifestAdversarialTests.test_cross_fold_test_windows_are_half_open_and_disjoint) ... ok
+2026-12-14T13:09:38.3358500Z test_dataset_cutoff_can_precede_evaluation_for_frozen_training_input (test_research_manifest_adversarial.ResearchManifestAdversarialTests.test_dataset_cutoff_can_precede_evaluation_for_frozen_training_input) ... ok
+2026-12-14T13:09:38.3380950Z test_empty_and_overlapping_fold_windows_are_rejected (test_research_manifest_adversarial.ResearchManifestAdversarialTests.test_empty_and_overlapping_fold_windows_are_rejected) ... ok
+2026-12-14T13:09:38.3434916Z test_invalid_environment_metadata_is_rejected (test_research_manifest_adversarial.ResearchManifestAdversarialTests.test_invalid_environment_metadata_is_rejected) ... ok
+2026-12-14T13:09:38.3510221Z test_missing_and_malformed_output_references_are_rejected (test_research_manifest_adversarial.ResearchManifestAdversarialTests.test_missing_and_malformed_output_references_are_rejected) ... ok
+2026-12-14T13:09:38.3657107Z test_missing_required_metadata_fails_at_its_parent (test_research_manifest_adversarial.ResearchManifestAdversarialTests.test_missing_required_metadata_fails_at_its_parent) ... ok
+2026-12-14T13:09:38.3677568Z test_observation_window_and_execution_timestamps_cannot_be_reversed (test_research_manifest_adversarial.ResearchManifestAdversarialTests.test_observation_window_and_execution_timestamps_cannot_be_reversed) ... ok
+2026-12-14T13:09:38.3715086Z test_planned_run_cannot_be_relabelled_as_succeeded_without_records (test_research_manifest_adversarial.ResearchManifestAdversarialTests.test_planned_run_cannot_be_relabelled_as_succeeded_without_records) ... ok
+2026-12-14T13:09:38.3739868Z test_reversed_test_start_order_between_folds_is_rejected (test_research_manifest_adversarial.ResearchManifestAdversarialTests.test_reversed_test_start_order_between_folds_is_rejected) ... ok
+2026-12-14T13:09:38.3760485Z test_review_evidence_must_be_nonblank (test_research_manifest_adversarial.ResearchManifestAdversarialTests.test_review_evidence_must_be_nonblank) ... ok
+2026-12-14T13:09:38.4763911Z test_accept_invitation_grants_membership (test_workspace_plans.WorkspacePlansTests.test_accept_invitation_grants_membership) ... ok
+2026-12-14T13:09:38.5505191Z test_accept_unknown_token_404 (test_workspace_plans.WorkspacePlansTests.test_accept_unknown_token_404) ... ok
+2026-12-14T13:09:38.6299656Z test_accept_wrong_email_is_indistinguishable_from_unknown (test_workspace_plans.WorkspacePlansTests.test_accept_wrong_email_is_indistinguishable_from_unknown) ... ok
+2026-12-14T13:09:38.8395639Z test_archived_decision_key_cannot_replay_a_replacement (test_workspace_plans.WorkspacePlansTests.test_archived_decision_key_cannot_replay_a_replacement) ... ok
+2026-12-14T13:09:38.9544470Z test_competing_decision_409 (test_workspace_plans.WorkspacePlansTests.test_competing_decision_409) ... ok
+2026-12-14T13:09:39.0721884Z test_concurrent_decisions_one_409 (test_workspace_plans.WorkspacePlansTests.test_concurrent_decisions_one_409) ... ok
+2026-12-14T13:09:39.1776095Z test_create_evidence_analyst (test_workspace_plans.WorkspacePlansTests.test_create_evidence_analyst) ... ok
+2026-12-14T13:09:39.2520371Z test_create_evidence_viewer_forbidden (test_workspace_plans.WorkspacePlansTests.test_create_evidence_viewer_forbidden) ... ok
+2026-12-14T13:09:39.3852031Z test_cursor_total_stable_across_pages (test_workspace_plans.WorkspacePlansTests.test_cursor_total_stable_across_pages) ... ok
+2026-12-14T13:09:39.4587140Z test_decide_missing_plan (test_workspace_plans.WorkspacePlansTests.test_decide_missing_plan) ... ok
+2026-12-14T13:09:39.5534618Z test_decide_reviewer_ok (test_workspace_plans.WorkspacePlansTests.test_decide_reviewer_ok) ... ok
+2026-12-14T13:09:39.6597524Z test_decide_submitter_forbidden (test_workspace_plans.WorkspacePlansTests.test_decide_submitter_forbidden) ... ok
+2026-12-14T13:09:39.7478526Z test_decide_viewer_forbidden (test_workspace_plans.WorkspacePlansTests.test_decide_viewer_forbidden) ... ok
+2026-12-14T13:09:39.8573729Z test_decision_retry_accepts_legacy_hash_for_same_plan (test_workspace_plans.WorkspacePlansTests.test_decision_retry_accepts_legacy_hash_for_same_plan) ... ok
+2026-12-14T13:09:39.9664459Z test_decision_retry_preserves_utc_instant (test_workspace_plans.WorkspacePlansTests.test_decision_retry_preserves_utc_instant) ... ok
+2026-12-14T13:09:40.0828812Z test_decision_retry_rejects_legacy_hash_for_other_plan (test_workspace_plans.WorkspacePlansTests.test_decision_retry_rejects_legacy_hash_for_other_plan) ... ok
+2026-12-14T13:09:40.2115194Z test_detail_and_queue_preserve_submission_and_creation_utc (test_workspace_plans.WorkspacePlansTests.test_detail_and_queue_preserve_submission_and_creation_utc) ... ok
+2026-12-14T13:09:40.3233717Z test_detail_reports_unknown_observation_time_as_null (test_workspace_plans.WorkspacePlansTests.test_detail_reports_unknown_observation_time_as_null) ... ok
+2026-12-14T13:09:40.4208070Z test_evidence_normalizes_offset_and_is_readable_by_reviewer (test_workspace_plans.WorkspacePlansTests.test_evidence_normalizes_offset_and_is_readable_by_reviewer) ... ok
+2026-12-14T13:09:40.5335907Z test_existing_membership_retains_actual_role (test_workspace_plans.WorkspacePlansTests.test_existing_membership_retains_actual_role) ... ok
+2026-12-14T13:09:40.6357929Z test_expired_attempt_cannot_publish_before_reclaim (test_workspace_plans.WorkspacePlansTests.test_expired_attempt_cannot_publish_before_reclaim) ... ok
+2026-12-14T13:09:40.6359947Z test_foreign_keys_reject_bad_plan_evidence (test_workspace_plans.WorkspacePlansTests.test_foreign_keys_reject_bad_plan_evidence)
+2026-12-14T13:09:40.6998684Z plan_evidence FKs must enforce workspace-scoped relationships. ... ok
+2026-12-14T13:09:40.7923843Z test_get_plan_missing (test_workspace_plans.WorkspacePlansTests.test_get_plan_missing) ... ok
+2026-12-14T13:09:40.9569334Z test_get_plan_returns_summary_and_decided_status (test_workspace_plans.WorkspacePlansTests.test_get_plan_returns_summary_and_decided_status) ... ok
+2026-12-14T13:09:41.0688750Z test_idempotency_different_content_409 (test_workspace_plans.WorkspacePlansTests.test_idempotency_different_content_409) ... ok
+2026-12-14T13:09:41.1531220Z test_idempotency_retry_returns_same_plan (test_workspace_plans.WorkspacePlansTests.test_idempotency_retry_returns_same_plan) ... ok
+2026-12-14T13:09:41.2747326Z test_idempotency_same_key_different_plan_409 (test_workspace_plans.WorkspacePlansTests.test_idempotency_same_key_different_plan_409) ... ok
+2026-12-14T13:09:41.3549554Z test_invite_analyst_forbidden (test_workspace_plans.WorkspacePlansTests.test_invite_analyst_forbidden) ... ok
+2026-12-14T13:09:41.5591737Z test_invite_owner (test_workspace_plans.WorkspacePlansTests.test_invite_owner) ... /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/unittest/case.py:678: DeprecationWarning: It is deprecated to return a value that is not None from a test case (<bound method WorkspacePlansTests.test_invite_owner of <test_workspace_plans.WorkspacePlansTests testMethod=test_invite_owner>>)
+2026-12-14T13:09:41.5593683Z   return self.run(*args, **kwds)
+2026-12-14T13:09:41.5617613Z ok
+2026-12-14T13:09:41.6559654Z test_invite_single_use_when_both_requests_read_before_claim (test_workspace_plans.WorkspacePlansTests.test_invite_single_use_when_both_requests_read_before_claim) ... ok
+2026-12-14T13:09:41.7653732Z test_lease_expires_while_waiting_for_sqlite_writer (test_workspace_plans.WorkspacePlansTests.test_lease_expires_while_waiting_for_sqlite_writer) ... ok
+2026-12-14T13:09:41.8764342Z test_list_cursor_advances (test_workspace_plans.WorkspacePlansTests.test_list_cursor_advances) ... ok
+2026-12-14T13:09:41.9997991Z test_list_decided_excludes_pending (test_workspace_plans.WorkspacePlansTests.test_list_decided_excludes_pending) ... ok
+2026-12-14T13:09:42.0794186Z test_list_pending_returns_submitted_plan (test_workspace_plans.WorkspacePlansTests.test_list_pending_returns_submitted_plan) ... ok
+2026-12-14T13:09:42.2074157Z test_pair_job_bounded_retries_and_crash_recovery (test_workspace_plans.WorkspacePlansTests.test_pair_job_bounded_retries_and_crash_recovery) ... ok
+2026-12-14T13:09:42.3907665Z test_pair_job_isolation_and_downgrade (test_workspace_plans.WorkspacePlansTests.test_pair_job_isolation_and_downgrade) ... ok
+2026-12-14T13:09:42.3909491Z test_pair_job_pinned_replay (test_workspace_plans.WorkspacePlansTests.test_pair_job_pinned_replay) ... skipped 'requires pinned #50 replay inputs'
+2026-12-14T13:09:42.5675447Z test_pair_job_quota_preserves_idempotency (test_workspace_plans.WorkspacePlansTests.test_pair_job_quota_preserves_idempotency) ... ok
+2026-12-14T13:09:42.6776203Z test_pair_job_renewal_only_extends_live_attempt (test_workspace_plans.WorkspacePlansTests.test_pair_job_renewal_only_extends_live_attempt) ... ok
+2026-12-14T13:09:42.7725545Z test_pair_job_revoked_before_execution (test_workspace_plans.WorkspacePlansTests.test_pair_job_revoked_before_execution) ... ok
+2026-12-14T13:09:42.9106762Z test_queue_and_detail_agree_after_decision (test_workspace_plans.WorkspacePlansTests.test_queue_and_detail_agree_after_decision) ... ok
+2026-12-14T13:09:43.0033815Z test_reclaimed_attempt_fences_late_completion (test_workspace_plans.WorkspacePlansTests.test_reclaimed_attempt_fences_late_completion) ... ok
+2026-12-14T13:09:43.1352624Z test_reopened_evidence_and_decision_retain_utc (test_workspace_plans.WorkspacePlansTests.test_reopened_evidence_and_decision_retain_utc) ... ok
+2026-12-14T13:09:43.2344857Z test_review_eligibility_closes_after_decision (test_workspace_plans.WorkspacePlansTests.test_review_eligibility_closes_after_decision) ... ok
+2026-12-14T13:09:43.3419495Z test_review_eligibility_rejects_self_review (test_workspace_plans.WorkspacePlansTests.test_review_eligibility_rejects_self_review) ... ok
+2026-12-14T13:09:43.4320206Z test_review_eligibility_requires_reviewer_role (test_workspace_plans.WorkspacePlansTests.test_review_eligibility_requires_reviewer_role) ... ok
+2026-12-14T13:09:43.5269455Z test_stored_decided_status_without_decision_reads_submitted (test_workspace_plans.WorkspacePlansTests.test_stored_decided_status_without_decision_reads_submitted) ... ok
+2026-12-14T13:09:43.6070229Z test_submit_analyst (test_workspace_plans.WorkspacePlansTests.test_submit_analyst) ... ok
+2026-12-14T13:09:43.6759498Z test_submit_empty_editions_rejected (test_workspace_plans.WorkspacePlansTests.test_submit_empty_editions_rejected) ... ok
+2026-12-14T13:09:43.7506436Z test_submit_foreign_edition_rejected (test_workspace_plans.WorkspacePlansTests.test_submit_foreign_edition_rejected) ... ok
+2026-12-14T13:09:43.8335449Z test_submit_nonexistent_workspace (test_workspace_plans.WorkspacePlansTests.test_submit_nonexistent_workspace) ... ok
+2026-12-14T13:09:43.9065519Z test_submit_owner (test_workspace_plans.WorkspacePlansTests.test_submit_owner) ... ok
+2026-12-14T13:09:44.0015442Z test_submit_requires_origin (test_workspace_plans.WorkspacePlansTests.test_submit_requires_origin) ... ok
+2026-12-14T13:09:44.0723388Z test_submit_requires_session (test_workspace_plans.WorkspacePlansTests.test_submit_requires_session) ... ok
+2026-12-14T13:09:44.0724513Z test_submit_retry_skips_citation_validation_for_saved_request (test_workspace_plans.WorkspacePlansTests.test_submit_retry_skips_citation_validation_for_saved_request)
+2026-12-14T13:09:44.1585426Z A retry after upgrade may cite an ID the migration re-keyed. ... ok
+2026-12-14T13:09:44.2493309Z test_submit_valid_editions (test_workspace_plans.WorkspacePlansTests.test_submit_valid_editions) ... ok
+2026-12-14T13:09:44.3188973Z test_submit_viewer_forbidden (test_workspace_plans.WorkspacePlansTests.test_submit_viewer_forbidden) ... ok
+2026-12-14T13:09:44.3190484Z API storage initialized in /tmp/tmpv2193ds4 for test.pythonanywhere.com
+2026-12-14T13:09:44.3192764Z Collecting market data for /tmp/tmpv2193ds4/configured-market/latest.json ([Errno 2] No such file or directory: '/tmp/tmpv2193ds4/configured-market/latest.json')
+2026-12-14T13:09:44.3194436Z [
+2026-12-14T13:09:44.3195048Z   {
+2026-12-14T13:09:44.3195571Z     "symbol": "XAUUSD",
+2026-12-14T13:09:44.3196151Z     "retrievalId": 1,
+2026-12-14T13:09:44.3196786Z     "status": "saved",
+2026-12-14T13:09:44.3197415Z     "error": null
+2026-12-14T13:09:44.3198025Z   },
+2026-12-14T13:09:44.3198516Z   {
+2026-12-14T13:09:44.3199006Z     "symbol": "EURUSD",
+2026-12-14T13:09:44.3199648Z     "retrievalId": 2,
+2026-12-14T13:09:44.3200431Z     "status": "error",
+2026-12-14T13:09:44.3201135Z     "error": "provider unavailable"
+2026-12-14T13:09:44.3201880Z   },
+2026-12-14T13:09:44.3202561Z   {
+2026-12-14T13:09:44.3203090Z     "symbol": "BTCUSD",
+2026-12-14T13:09:44.3203720Z     "retrievalId": 3,
+2026-12-14T13:09:44.3204669Z     "status": "error",
+2026-12-14T13:09:44.3205329Z     "error": "provider unavailable"
+2026-12-14T13:09:44.3205993Z   },
+2026-12-14T13:09:44.3206488Z   {
+2026-12-14T13:09:44.3207033Z     "symbol": "ETHUSD",
+2026-12-14T13:09:44.3207782Z     "retrievalId": 4,
+2026-12-14T13:09:44.3208358Z     "status": "error",
+2026-12-14T13:09:44.3208985Z     "error": "provider unavailable"
+2026-12-14T13:09:44.3209648Z   }
+2026-12-14T13:09:44.3210177Z ]
+2026-12-14T13:09:44.3211012Z API storage initialized in /tmp/tmpv2193ds4 for test.pythonanywhere.com
+2026-12-14T13:09:44.3212195Z API storage initialized in /tmp/tmpv2193ds4 for test.pythonanywhere.com
+2026-12-14T13:09:44.3219262Z Collecting market data for /tmp/tmpv2193ds4/configured-market/latest.json (Expected a USD market snapshot with a series list)
+2026-12-14T13:09:44.3221078Z [
+2026-12-14T13:09:44.3221562Z   {
+2026-12-14T13:09:44.3222128Z     "symbol": "XAUUSD",
+2026-12-14T13:09:44.3222984Z     "retrievalId": 5,
+2026-12-14T13:09:44.3223647Z     "status": "error",
+2026-12-14T13:09:44.3224276Z     "error": "offline"
+2026-12-14T13:09:44.3224810Z   },
+2026-12-14T13:09:44.3225367Z   {
+2026-12-14T13:09:44.3225708Z 
+2026-12-14T13:09:44.3226134Z ----------------------------------------------------------------------
+2026-12-14T13:09:44.3227067Z Ran 142 tests in 10.894s
+2026-12-14T13:09:44.3227448Z 
+2026-12-14T13:09:44.3227672Z OK (skipped=1)
+2026-12-14T13:09:44.3228203Z     "symbol": "EURUSD",
+2026-12-14T13:09:44.3229024Z     "retrievalId": 6,
+2026-12-14T13:09:44.3229594Z     "status": "error",
+2026-12-14T13:09:44.3230235Z     "error": "offline"
+2026-12-14T13:09:44.3230793Z   },
+2026-12-14T13:09:44.3231352Z   {
+2026-12-14T13:09:44.3231874Z     "symbol": "BTCUSD",
+2026-12-14T13:09:44.3232606Z     "retrievalId": 7,
+2026-12-14T13:09:44.3233264Z     "status": "error",
+2026-12-14T13:09:44.3233896Z     "error": "offline"
+2026-12-14T13:09:44.3234463Z   },
+2026-12-14T13:09:44.3234969Z   {
+2026-12-14T13:09:44.3235469Z     "symbol": "ETHUSD",
+2026-12-14T13:09:44.3236168Z     "retrievalId": 8,
+2026-12-14T13:09:44.3236753Z     "status": "error",
+2026-12-14T13:09:44.3237333Z     "error": "offline"
+2026-12-14T13:09:44.3237897Z   }
+2026-12-14T13:09:44.3238381Z ]
+2026-12-14T13:09:44.5598701Z Post job cleanup.
+2026-12-14T13:09:44.6877683Z Cache hit occurred on the primary key setup-python-Linux-x64-24.04-Ubuntu-python-3.11.18-pip-c2f17d4fb0b0fc2f25044c54b5e1fd2459bdb166e2828951f018ec9681cebb30, not saving cache.
+2026-12-14T13:09:44.7043812Z Post job cleanup.
+2026-12-14T13:09:44.7939487Z [command]/usr/bin/git version
+2026-12-14T13:09:44.7984072Z git version 2.56.1
+2026-12-14T13:09:44.8026240Z Temporarily overriding HOME='/home/runner/work/_temp/c3588d39-54ab-4343-ac3d-d7b53cf89a95' before making global git config changes
+2026-12-14T13:09:44.8028417Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T13:09:44.8031863Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/trade/trade
+2026-12-14T13:09:44.8068930Z Removing SSH command configuration
+2026-12-14T13:09:44.8076185Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T13:09:44.8116132Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T13:09:44.8343491Z Removing HTTP extra header
+2026-12-14T13:09:44.8356124Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T13:09:44.8397676Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T13:09:44.8729843Z Removing includeIf entries pointing to credentials config files
+2026-12-14T13:09:44.8731333Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T13:09:44.8757049Z includeif.gitdir:/home/runner/work/trade/trade/.git.path
+2026-12-14T13:09:44.8771865Z includeif.gitdir:/home/runner/work/trade/trade/.git/worktrees/*.path
+2026-12-14T13:09:44.8773224Z includeif.gitdir:/github/workspace/.git.path
+2026-12-14T13:09:44.8774547Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-14T13:09:44.8777609Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/trade/trade/.git.path
+2026-12-14T13:09:44.8809174Z /home/runner/work/_temp/git-credentials-4cb01940-b276-4cae-9a41-982cd7a9bffe.config
+2026-12-14T13:09:44.8841813Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/trade/trade/.git.path /home/runner/work/_temp/git-credentials-4cb01940-b276-4cae-9a41-982cd7a9bffe.config
+2026-12-14T13:09:44.8874728Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/trade/trade/.git/worktrees/*.path
+2026-12-14T13:09:44.8901569Z /home/runner/work/_temp/git-credentials-4cb01940-b276-4cae-9a41-982cd7a9bffe.config
+2026-12-14T13:09:44.8964916Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/trade/trade/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-4cb01940-b276-4cae-9a41-982cd7a9bffe.config
+2026-12-14T13:09:44.8975933Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+2026-12-14T13:09:44.9012623Z /github/runner_temp/git-credentials-4cb01940-b276-4cae-9a41-982cd7a9bffe.config
+2026-12-14T13:09:44.9015772Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-4cb01940-b276-4cae-9a41-982cd7a9bffe.config
+2026-12-14T13:09:44.9053844Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-14T13:09:44.9076955Z /github/runner_temp/git-credentials-4cb01940-b276-4cae-9a41-982cd7a9bffe.config
+2026-12-14T13:09:44.9086415Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-4cb01940-b276-4cae-9a41-982cd7a9bffe.config
+2026-12-14T13:09:44.9201360Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T13:09:44.9400744Z Removing credentials config '/home/runner/work/_temp/git-credentials-4cb01940-b276-4cae-9a41-982cd7a9bffe.config'
+2026-12-14T13:09:44.9553737Z Cleaning up orphan processes
