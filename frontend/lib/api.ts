@@ -1,7 +1,7 @@
 // API client for the frontend.
-// Calls the FastAPI backend via Next.js API rewrites (/api -> http://localhost:8000/api).
+// The browser uses same-origin routes. Next.js forwards versioned requests to FastAPI.
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
+const BASE_URL = "/api";
 
 export async function apiRequest(
   path: string,
@@ -9,11 +9,11 @@ export async function apiRequest(
 ) {
   const url = `${BASE_URL}${path}`;
   const response = await fetch(url, {
+    ...options,
     headers: {
       "Content-Type": "application/json",
       ...options.headers,
     },
-    ...options,
   });
 
   if (!response.ok) {
@@ -48,6 +48,56 @@ export const transactionPlans = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+};
+
+export const workspacePlans = {
+  invite: (workspaceId: string, body: unknown) =>
+    apiRequest(`/v1/workspaces/${encodeURIComponent(workspaceId)}/invitations`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  accept: (workspaceId: string, token: string) =>
+    apiRequest(
+      `/v1/workspaces/${encodeURIComponent(workspaceId)}/invitations/${encodeURIComponent(
+        token
+      )}/accept`,
+      { method: "POST" }
+    ),
+  list: (workspaceId: string, params?: Record<string, string>) => {
+    const search = params ? `?${new URLSearchParams(params)}` : "";
+    return apiRequest(
+      `/v1/workspaces/${encodeURIComponent(workspaceId)}/plans${search}`
+    );
+  },
+  create: (workspaceId: string, body: unknown) =>
+    apiRequest(`/v1/workspaces/${encodeURIComponent(workspaceId)}/plans`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  get: (workspaceId: string, planId: string) =>
+    apiRequest(
+      `/v1/workspaces/${encodeURIComponent(workspaceId)}/plans/${encodeURIComponent(
+        planId
+      )}`
+    ),
+  decide: (workspaceId: string, planId: string, body: unknown, headers?: Record<string, string>) =>
+    apiRequest(
+      `/v1/workspaces/${encodeURIComponent(workspaceId)}/plans/${encodeURIComponent(
+        planId
+      )}/decisions`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+        headers,
+      }
+    ),
+  evidence: {
+    create: (workspaceId: string, body: unknown) =>
+      apiRequest(`/v1/workspaces/${encodeURIComponent(workspaceId)}/evidence`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+  },
 };
 
 export const aiResearch = {

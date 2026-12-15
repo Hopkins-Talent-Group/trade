@@ -1,0 +1,40 @@
+{
+  "decision_at": "2026-12-04T01:02:00Z",
+  "account": {
+    "currency": "USD",
+    "equity_usd": 100000,
+    "buying_power_usd": 100000,
+    "remaining_risk_usd": 2000,
+    "max_order_oz": 500
+  },
+  "policy": {
+    "risk_pct": 2,
+    "max_quote_age_seconds": 5,
+    "round_trip_fixed_usd": 2,
+    "round_trip_usd_per_oz": 0.30,
+    "stop_slippage_usd_per_oz": 0
+  },
+  "quote": {
+    "contract": "USGOLD",
+    "source": "synthetic-paper",
+    "observed_at": "2026-12-04T01:01:59Z",
+    "received_at": "2026-12-04T01:02:00Z",
+    "bid": 3500.990,
+    "ask": 3501.010
+  },
+  "events": [
+    {
+      "type": "quote", "at": "2026-12-04T01:03:00Z",
+      "contract": "USGOLD", "source": "synthetic-paper",
+      "observed_at": "2026-12-04T01:03:00Z", "received_at": "2026-12-04T01:03:00Z",
+      "bid": 3500.940, "ask": 3500.960, "bid_size_oz": 50, "ask_size_oz": 10
+    },
+    {"type": "halt", "at": "2026-12-04T01:03:01Z"},
+    {
+      "type": "quote", "at": "2026-12-04T01:04:00Z",
+      "contract": "USGOLD", "source": "synthetic-paper",
+      "observed_at": "2026-12-04T01:04:00Z", "received_at": "2026-12-04T01:04:00Z",
+      "bid": 3520.560, "ask": 3520.580, "bid_size_oz": 10, "ask_size_oz": 15
+    }
+  ]
+}

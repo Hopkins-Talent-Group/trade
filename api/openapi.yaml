@@ -7,14 +7,35 @@ info:
     Read-only endpoints for market data, portfolio snapshots, events, research findings,
     transactions, orders, and positions. The transaction-plans endpoint submits plans
     for human review only; no autonomous order execution, modification, or cancellation.
-    Provider integrations, authentication implementation, persistence, and deployment
-    are not implemented by this specification.
+    This draft includes planned routes. The deployed FastAPI application publishes
+    its current routes and schemas at /api/v1/openapi.json.
+externalDocs:
+  description: Deployed FastAPI schema
+  url: https://vitrixlab.pythonanywhere.com/api/v1/openapi.json
 servers:
-  - url: https://api.example.invalid
-    description: Placeholder only; replace after deployment.
+  - url: https://vitrixlab.pythonanywhere.com
+    description: Hosted research API on PythonAnywhere
 security:
   - bearerAuth: []
 paths:
+  /api/v1/health:
+    get:
+      summary: Check the research API status
+      security: []
+      responses:
+        '200':
+          description: Application status, version and execution settings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, version, research_only, autonomous_execution]
+                properties:
+                  status: { type: string }
+                  version: { type: string }
+                  research_only: { type: boolean }
+                  autonomous_execution: { type: boolean }
+              example: { status: ok, version: "1.0.0", research_only: true, autonomous_execution: false }
   /api/v1/instruments:
     get:
       summary: List verified instruments

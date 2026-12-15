@@ -1,14 +1,18 @@
 /** @type {import('next').NextConfig} */
-const nextConfig = {
+module.exports = {
   reactStrictMode: true,
   async rewrites() {
-    return [
-      {
-        source: "/api/:path*",
-        destination: "http://localhost:8000/api/:path*",
-      },
+    const { backendOrigin } = await import("./lib/backend-origin.mjs");
+    const { origin, configured } = backendOrigin();
+    const beforeFiles = [
+      { source: "/api/v1/:path*", destination: origin + "/api/v1/:path*" },
     ];
+    if (configured) {
+      beforeFiles.push({
+        source: "/api/market/collection",
+        destination: origin + "/api/v1/market/collection",
+      });
+    }
+    return { beforeFiles, afterFiles: [], fallback: [] };
   },
 };
-
-module.exports = nextConfig;

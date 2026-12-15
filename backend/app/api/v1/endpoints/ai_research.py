@@ -9,7 +9,11 @@ from datetime import datetime, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from sqlalchemy.orm import Session
+
 from app.core.security import require_researcher
+from app.db.research import save_record
+from app.db.session import get_db
 from app.schemas.ai_research import (
     ResearchMemoRequest,
     ResearchMemoResponse,
@@ -29,12 +33,6 @@ from app.strategies.cost_model import DEFAULT_COST_MODEL
 
 router = APIRouter()
 
-# In-memory stores for development. Replace with database persistence.
-_memo_store: dict = {}
-_signal_store: dict = {}
-_summary_store: dict = {}
-_chat_store: dict = {}
-
 EVIDENCE_DISCLAIMER = (
     "This is AI-generated research assistance, not individualized financial advice. "
     "All outputs require human review before any action."
@@ -46,12 +44,13 @@ EVIDENCE_DISCLAIMER = (
     response_model=ResearchMemoResponse,
     summary="Generate AI-assisted research memo draft",
 )
-async def generate_research_memo(
+def generate_research_memo(
     request: ResearchMemoRequest,
     user: dict = Depends(require_researcher),
+    db: Session = Depends(get_db),
 ):
     """Draft a research memo using AI. Output is a hypothesis, not a trade signal."""
-    memo_id = f"MEMO-{uuid.uuid4().hex[:8].upper()}"
+    memo_id = f"MEMO-{uuid.uuid4().hex.upper()}"
     now = datetime.now(timezone.utc)
 
     # TODO: integrate LLM via LangChain (OpenAI/Anthropic)
@@ -77,7 +76,7 @@ async def generate_research_memo(
         generated_at=now,
         model_used="placeholder-llm",
     )
-    _memo_store[memo_id] = memo.model_dump()
+    save_record(db, memo_id, "memo", user, memo.model_dump(mode="json"))
     return memo
 
 
@@ -86,16 +85,17 @@ async def generate_research_memo(
     response_model=SignalResponse,
     summary="Generate AI-assisted trading signal (human review required)",
 )
-async def generate_signal(
+def generate_signal(
     request: SignalRequest,
     user: dict = Depends(require_researcher),
+    db: Session = Depends(get_db),
 ):
     """Generate a signal suggestion using baseline strategies.
 
     Supports trend and mean_reversion strategy families.
     Human review required before any action.
     """
-    signal_id = f"SIG-{uuid.uuid4().hex[:8].upper()}"
+    signal_id = f"SIG-{uuid.uuid4().hex.upper()}"
     now = datetime.now(timezone.utc)
 
     prices = request.prices or []
@@ -118,7 +118,7 @@ async def generate_signal(
             generated_at=now,
             strategy_family=request.strategy_family,
         )
-        _signal_store[signal_id] = signal.model_dump()
+        save_record(db, signal_id, "signal", user, signal.model_dump(mode="json"))
         return signal
 
     strategy_family = request.strategy_family.lower()
@@ -186,7 +186,7 @@ async def generate_signal(
         generated_at=now,
         strategy_family=signal_obj.strategy_family,
     )
-    _signal_store[signal_id] = signal.model_dump()
+    save_record(db, signal_id, "signal", user, signal.model_dump(mode="json"))
     return signal
 
 
@@ -195,12 +195,13 @@ async def generate_signal(
     response_model=SummarizeResponse,
     summary="Summarize texts into research findings",
 )
-async def summarize_texts(
+def summarize_texts(
     request: SummarizeRequest,
     user: dict = Depends(require_researcher),
+    db: Session = Depends(get_db),
 ):
     """Summarize source texts into key research points."""
-    summary_id = f"SUM-{uuid.uuid4().hex[:8].upper()}"
+    summary_id = f"SUM-{uuid.uuid4().hex.upper()}"
     now = datetime.now(timezone.utc)
 
     # TODO: integrate LLM summarization
@@ -211,7 +212,7 @@ async def summarize_texts(
         evidence_classification="HYPOTHESIS",
         generated_at=now,
     )
-    _summary_store[summary_id] = summary.model_dump()
+    save_record(db, summary_id, "summary", user, summary.model_dump(mode="json"))
     return summary
 
 
@@ -220,13 +221,13 @@ async def summarize_texts(
     response_model=ChatResponse,
     summary="Conversational research assistant",
 )
-async def ai_chat(
+def ai_chat(
     request: ChatRequest,
     user: dict = Depends(require_researcher),
+    db: Session = Depends(get_db),
 ):
     """Chat with AI research assistant. Outputs require human verification."""
-    conversation_id = request.conversation_id or f"CHAT-{uuid.uuid4().hex[:8].upper()}"
-    now = datetime.now(timezone.utc)
+    conversation_id = request.conversation_id or f"CHAT-{uuid.uuid4().hex.upper()}"
 
     # TODO: integrate LLM chat with conversation memory
     response = ChatResponse(
@@ -239,7 +240,7 @@ async def ai_chat(
         evidence_classification="HYPOTHESIS",
         sources=[],
     )
-    _chat_store[conversation_id] = {
-        "messages": [_chat_store.get(conversation_id, {}).get("messages", []), response.model_dump()]
-    }
+    save_record(db, uuid.uuid4().hex, "chat_turn", user,
+                {"message": request.message, "reply": response.model_dump(mode="json")},
+                conversation_id=conversation_id)
     return response

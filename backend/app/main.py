@@ -45,18 +45,16 @@ app.add_middleware(
 app.include_router(api_router, prefix="/api/v1")
 
 
+@app.middleware("http")
+async def private_account_responses(request, call_next):
+    response = await call_next(request)
+    private_paths = ("/api/v1/auth/", "/api/v1/workspaces/")
+    if request.url.path.startswith(private_paths):
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
 @app.get("/healthz", tags=["health"])
 async def healthz():
     """Liveness probe."""
     return {"status": "ok"}
-
-
-@app.get("/api/v1/health", tags=["health"])
-async def health():
-    """Readiness probe with dependency checks."""
-    return {
-        "status": "ok",
-        "version": "1.0.0",
-        "research_only": True,
-        "autonomous_execution": False,
-    }

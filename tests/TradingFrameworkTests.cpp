@@ -249,10 +249,10 @@ TEST(AIFilterTest, EvaluateRegime_ReturnsDefaultSafeValuesWhenClientReturnsNullo
     auto regime = trading::ai_filter::evaluateRegime(
         nullClient, "MNQ", 20000.0, 19950.0, "");
 
-    // Fail-safe defaults: Ranging, Neutral, Low
+    // Missing classifications veto new entries.
     EXPECT_EQ(regime.regime,    trading::ai_filter::Regime::Ranging);
     EXPECT_EQ(regime.bias,      trading::ai_filter::Bias::Neutral);
-    EXPECT_EQ(regime.riskLevel, trading::ai_filter::RiskLevel::Low);
+    EXPECT_EQ(regime.riskLevel, trading::ai_filter::RiskLevel::High);
 }
 
 TEST(AIFilterTest, RegimeToString_Trending) {
@@ -401,6 +401,9 @@ TEST_F(StrategyEngineTest, GC_SignalUsesDifferentStopDistanceThanMNQ) {
     // then verify the stop distances differ.
     trading::strategy::MarketData gcData = longBiasData;
     gcData.symbol = "GC";
+    // Compare stop rules at the same price where a GC contract fits the risk budget.
+    gcData.currentPrice = 1800.0;
+    gcData.vwap = 1799.0;
 
     // Store specs by value to avoid GCC -Wdangling-reference false positive
     trading::config::AssetSpec mnqSpec = trading::config::specFor(registry, "MNQ");
@@ -412,7 +415,9 @@ TEST_F(StrategyEngineTest, GC_SignalUsesDifferentStopDistanceThanMNQ) {
     trading::strategy::Engine mnqEngine(mnqSpec, mockAI, mnqMgr);
     trading::strategy::Engine gcEngine(gcSpec,  mockAI, gcMgr);
 
-    auto mnqSignal = mnqEngine.evaluate(longBiasData);
+    auto mnqData = gcData;
+    mnqData.symbol = "MNQ";
+    auto mnqSignal = mnqEngine.evaluate(mnqData);
     auto gcSignal  = gcEngine.evaluate(gcData);
 
     ASSERT_TRUE(mnqSignal.has_value()) << "MNQ signal should be valid";
