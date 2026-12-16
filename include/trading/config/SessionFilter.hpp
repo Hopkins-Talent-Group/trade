@@ -13,6 +13,9 @@ struct TradingSession {
     std::string reason;
 };
 
+// Common risk day for Nasdaq and gold, rolling at 18:00 New York time.
+[[nodiscard]] std::chrono::sys_days futuresSessionDate(std::chrono::system_clock::time_point now);
+
 [[nodiscard]] TradingSession sessionFilter(
     const AssetSpec& spec,
     std::chrono::system_clock::time_point now);

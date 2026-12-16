@@ -115,6 +115,15 @@ def history(db, symbol, limit):
     """, (symbol, limit))]
 
 
+def read_snapshot(directory):
+    """Read the representation published for the public collection endpoint."""
+    snapshot = json.loads((directory / "latest.json").read_bytes())
+    if (not isinstance(snapshot, dict) or snapshot.get("currency") != "USD"
+            or not isinstance(snapshot.get("series"), list)):
+        raise ValueError("Expected a USD market snapshot with a series list")
+    return snapshot
+
+
 def publish_latest(db, directory):
     # Serialize publishers. A slow collector cannot overwrite a newer committed observation.
     with db:

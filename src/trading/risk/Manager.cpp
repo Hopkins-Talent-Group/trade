@@ -1,4 +1,7 @@
 #include "trading/risk/Manager.hpp"
+#include <algorithm>
+#include <cmath>
+#include <limits>
 
 namespace trading::risk {
 
@@ -58,10 +61,13 @@ RiskCheck Manager::checkTradeCount() const {
 PositionSizeResult Manager::sizePosition(
     const config::AssetSpec& spec,
     double accountEquityUSD,
-    double riskPerTradeUSD) const {
+    double riskPerTradeUSD,
+    double stopTicks,
+    double costsPerContractUSD) const {
 
     PositionSizeResult result{};
-    if (spec.tickSize <= 0.0 || spec.tickValue <= 0.0 || spec.marginLimit <= 0.0) {
+    if (!std::isfinite(spec.tickSize) || !std::isfinite(spec.tickValue) || !std::isfinite(spec.marginLimit) ||
+        spec.tickSize <= 0.0 || spec.tickValue <= 0.0 || spec.marginLimit <= 0.0) {
         result.ok = false;
         result.reason = "invalid asset spec";
         return result;
@@ -72,20 +78,20 @@ PositionSizeResult Manager::sizePosition(
         return result;
     }
 
-    // Risk per trade in USD divided by per-tick value gives max ticks risked;
-    // convert to contracts keeping within margin limit.
-    const double riskUSD = (riskPerTradeUSD > 0.0) ? riskPerTradeUSD
-                                                   : (accountEquityUSD * 0.01);
-    const int contractsByRisk = static_cast<int>(riskUSD / spec.tickValue);
-    const int contractsByMargin = static_cast<int>(accountEquityUSD / spec.marginLimit);
-
-    int contracts = 0;
-    if (contractsByRisk > 0 && contractsByMargin > 0) {
-        contracts = (contractsByRisk < contractsByMargin) ? contractsByRisk : contractsByMargin;
+    if (!std::isfinite(riskPerTradeUSD) || riskPerTradeUSD <= 0 ||
+        !std::isfinite(accountEquityUSD) || accountEquityUSD <= 0 ||
+        !std::isfinite(stopTicks) || stopTicks <= 0 ||
+        !std::isfinite(costsPerContractUSD) || costsPerContractUSD < 0) {
+        result.reason = "invalid position budget or stop";
+        return result;
     }
-    if (contracts < 1) {
-        contracts = 1;  // minimum 1 contract per directive (1 MNQ vs 1 MGC)
+    const double riskPerContract = stopTicks * spec.tickValue + costsPerContractUSD;
+    const double capacity = std::min(riskPerTradeUSD / riskPerContract, accountEquityUSD / spec.marginLimit);
+    if (!std::isfinite(capacity) || capacity < 1) {
+        result.reason = "one contract exceeds the risk or margin budget";
+        return result;
     }
+    const int contracts = static_cast<int>(std::min(capacity, double(std::numeric_limits<int>::max())));
 
     result.contracts = contracts;
     result.notionalUSD = contracts * spec.marginLimit;

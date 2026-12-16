@@ -135,7 +135,7 @@ class TrendFollowingSignal:
                 "timestamp": timestamp,
                 "thesis": reasoning,
                 "evidence": "Moving average crossover; cost model applied",
-                "human_approval": True,
+                "human_approval": False,
                 "estimated_costs": costs,
             }
 
@@ -245,7 +245,7 @@ class MeanReversionSignal:
                 "timestamp": timestamp,
                 "thesis": reasoning,
                 "evidence": f"Z-score {z_score:.2f}; rolling mean {mean:.2f}; cost model applied",
-                "human_approval": True,
+                "human_approval": False,
                 "estimated_costs": costs,
             }
 

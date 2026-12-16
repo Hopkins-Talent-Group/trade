@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "USGOLD paper entry signal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["strategy_id", "signal_id", "asset", "timestamp", "expires_at", "action", "entry_price", "take_profit", "stop_loss", "risk_reward", "max_risk_pct", "confidence_score"],
+  "properties": {
+    "strategy_id": {"type": "string", "minLength": 1},
+    "signal_id": {"type": "string", "format": "uuid"},
+    "asset": {"const": "XAU/USD"},
+    "timestamp": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "expires_at": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "action": {"enum": ["BUY_LIMIT", "BUY_STOP"]},
+    "entry_price": {"type": "number", "exclusiveMinimum": 0},
+    "take_profit": {"type": "number", "exclusiveMinimum": 0},
+    "stop_loss": {"type": "number", "exclusiveMinimum": 0},
+    "risk_reward": {"type": "number", "minimum": 3},
+    "max_risk_pct": {"type": "number", "exclusiveMinimum": 0, "maximum": 2},
+    "confidence_score": {"type": "number", "minimum": 80, "maximum": 100},
+    "comment": {"type": "string"}
+  }
+}
